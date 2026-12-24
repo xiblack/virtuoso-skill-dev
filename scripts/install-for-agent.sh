@@ -20,7 +20,7 @@ if [ -e "$dest" ]; then
 fi
 
 mkdir -p "$skills_dir" "$dest"
-for item in SKILL.md README.md LICENSE scripts references examples tests api-finder; do
+for item in SKILL.md README.md LICENSE scripts references examples tests; do
     if [ -e "$src/$item" ]; then
         cp -R "$src/$item" "$dest/"
     fi

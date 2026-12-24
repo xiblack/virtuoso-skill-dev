@@ -74,7 +74,7 @@ A successful live report looks like this (paths shortened):
 {
   "schema_version": 1,
   "tool": "virtuoso-skill-dev",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "run_id": "5822e8f3d918",
   "status": "passed",
   "source": "examples/clamp/clamp.il",
@@ -107,8 +107,7 @@ Other fields:
 - `warnings` includes static-scan warnings and cleanup notes.
 - `cleanup` is `"removed"`, `"kept (--keep-remote)"`, `"not-needed"`, or a
   skipped/failed explanation. The reported `remote_files` exist on the
-  Virtuoso host (in this workspace, inside the Docker container), not on the
-  Python client.
+  Virtuoso host, not on the Python client.
 
 A static failure with `--json` returns a smaller object with `status: "error"`,
 `error: "static check failed"`, `errors` (list of strings) and `warnings`; no

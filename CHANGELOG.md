@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.4.0 - 2026-12-24
+
+- Streamline the skill around its core value: offline `.il` checks
+  (`scripts/skilldev.py check`) and live per-test SKILL execution
+  (`scripts/skilldev.py test` + `scripts/skilldev_runtime.il`).
+- Remove redundant API Finder snapshot tooling (`scripts/api_finder_store.py`,
+  `scripts/api_lookup.py`, `references/api-finder-first.md`) in favor of
+  `virtuoso-bridge-lite`'s native `doc-info`, `skill-find`, `skill-info`, and
+  `doc-search` commands.
+- Remove `scripts/skill_help.py` (redundant hardcoded mirror of `SKILL.md`) and
+  `references/universal-sop.md` (duplicated generic SOP text).
+- Trim `SKILL.md` and `README.md` to eliminate duplicated instructions and
+  workspace-specific leftovers while keeping `language-notes.md`,
+  `testing-patterns.md`, `api-packaging.md`, `runner-reference.md`, and
+  `live-verification.md`.
+
 ## 0.3.1 - 2026-12-24
 
 - The public package ships **no API Finder data** and no `api-finder/` files.

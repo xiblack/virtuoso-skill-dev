@@ -29,12 +29,6 @@ def _load_module(name: str, path: Path):
 
 
 skilldev = _load_module("vb_test_skill_dev", SCRIPT)
-api_lookup = _load_module("vb_test_api_lookup", SKILL_DIR / "scripts" / "api_lookup.py")
-api_finder_store = _load_module(
-    "vb_test_api_finder_store", SKILL_DIR / "scripts" / "api_finder_store.py"
-)
-skill_help = _load_module("vb_test_skill_help", SKILL_DIR / "scripts" / "skill_help.py")
-API_LOOKUP = SKILL_DIR / "scripts" / "api_lookup.py"
 
 
 def test_scan_accepts_balanced_forms_with_comments_and_strings():
@@ -162,16 +156,12 @@ def test_skill_frontmatter_and_required_resources_exist():
         "README.md",
         "LICENSE",
         "scripts/skilldev.py",
-        "scripts/skill_help.py",
-        "scripts/api_lookup.py",
-        "scripts/api_finder_store.py",
         "scripts/skilldev_runtime.il",
+        "scripts/install-for-agent.sh",
         "references/testing-patterns.md",
         "references/language-notes.md",
         "references/runner-reference.md",
         "references/api-packaging.md",
-        "references/universal-sop.md",
-        "references/api-finder-first.md",
         "references/live-verification.md",
     ):
         assert (SKILL_DIR / relative).is_file(), relative
@@ -209,125 +199,39 @@ def test_check_cli_blocks_on_static_error(tmp_path):
     assert "unclosed '('" in result.stdout
 
 
-def test_api_lookup_parses_entries_aliases_and_quoting(tmp_path):
-    folder = tmp_path / "Demo"
-    folder.mkdir()
-    (folder / "demo.fnd").write_text(
-        ';SKILL Language Functions\n'
-        '("foo, bar"\n'
-        '"foo( x_arg )\n'
-        '=> t"\n'
-        '"Does a thing with \\"quotes\\" and (parens).")\n',
-        encoding="utf-8",
-    )
-    entries = api_lookup.load_entries(tmp_path)
-    assert len(entries) == 1
-    entry = entries[0]
-    assert entry["names"] == ["foo", "bar"]
-    assert "foo(" in entry["syntax"]
-    assert "quotes" in entry["description"]
-    assert entry["file"] == "Demo/demo.fnd"
-
-    matches, was_exact = api_lookup.search_entries(entries, "BAR")
-    assert was_exact is True
-    assert matches == [entries[0]]
-    prefix_matches, _ = api_lookup.search_entries(entries, "fo", prefix=True)
-    assert prefix_matches == [entries[0]]
-
-
-def test_api_lookup_cli_uses_finder_dir_and_json(tmp_path):
-    folder = tmp_path / "Demo"
-    folder.mkdir()
-    (folder / "demo.fnd").write_text(
-        '("myApi"\n"myApi( x ) => t"\n"Returns t.")\n', encoding="utf-8"
-    )
+def test_check_cli_strict_warnings_fails_on_risky_call(tmp_path):
+    risky = tmp_path / "risky.il"
+    risky.write_text("procedure(myPrefixRisky() exit(1))\n", encoding="utf-8")
     result = subprocess.run(
-        [sys.executable, str(API_LOOKUP), "myApi", "--finder-dir", str(tmp_path), "--json"],
+        [sys.executable, str(SCRIPT), "check", str(risky), "--strict-warnings"],
         capture_output=True,
         text=True,
         timeout=30,
     )
-    assert result.returncode == 0, result.stderr
-    payload = json.loads(result.stdout)
-    assert payload["count"] == 1
-    assert payload["matches"][0]["names"] == ["myApi"]
+    assert result.returncode == 1
+    assert "exit()" in result.stdout
 
-    missing = subprocess.run(
-        [sys.executable, str(API_LOOKUP), "noSuchApi", "--finder-dir", str(tmp_path)],
+
+def test_install_script_copies_skill_and_refuses_overwrite(tmp_path):
+    installer = SKILL_DIR / "scripts" / "install-for-agent.sh"
+    target_root = tmp_path / "skills"
+    first = subprocess.run(
+        ["sh", str(installer), str(target_root)],
         capture_output=True,
         text=True,
         timeout=30,
     )
-    assert missing.returncode == 1
-    assert "No match" in missing.stderr
+    assert first.returncode == 0, first.stderr
+    installed = target_root / "virtuoso-skill-dev"
+    assert (installed / "SKILL.md").is_file()
+    assert (installed / "scripts" / "skilldev.py").is_file()
+    assert not (installed / "api-finder").exists()
 
-
-def test_skill_help_has_public_functions_and_doc_search():
-    entry = skill_help.find_function("vsdevTest")
-    assert entry is not None
-    assert entry["kind"] == "harness"
-    assert "zero-argument" in entry["summary"]
-    matches = skill_help.search_docs("timeout", limit=5)
-    assert matches
-    assert all("file" in item and "line" in item for item in matches)
-
-
-def test_skill_help_cli_json_returns_function_details():
-    result = subprocess.run(
-        [sys.executable, str(SKILL_DIR / "scripts" / "skill_help.py"), "check", "--json"],
+    second = subprocess.run(
+        ["sh", str(installer), str(target_root)],
         capture_output=True,
         text=True,
         timeout=30,
     )
-    assert result.returncode == 0, result.stderr
-    payload = json.loads(result.stdout)
-    assert payload["name"] == "check"
-    assert payload["kind"] == "CLI"
-
-
-def test_api_finder_encrypted_roundtrip_and_tamper(tmp_path):
-    source = tmp_path / "finder"
-    (source / "Demo").mkdir(parents=True)
-    (source / "Demo" / "demo.fnd").write_text(
-        '("myApi"\n"myApi( x ) => t"\n"Returns t.")\n', encoding="utf-8"
-    )
-    snapshot = tmp_path / "demo.enc"
-    info = api_finder_store.encrypt_snapshot(source, snapshot)
-    assert snapshot.read_bytes().startswith(api_finder_store.MAGIC)
-    assert info["header"]["file_count"] == 1
-    files = api_finder_store.snapshot_files(snapshot)
-    assert list(files) == ["Demo/demo.fnd"]
-    assert api_lookup.load_entries(snapshot)[0]["names"] == ["myApi"]
-
-    exported = tmp_path / "exported"
-    written = api_finder_store.decrypt_snapshot(snapshot, exported)
-    assert len(written) == 1
-    assert written[0].read_text(encoding="utf-8").startswith('("myApi"')
-
-    damaged = tmp_path / "damaged.enc"
-    data = bytearray(snapshot.read_bytes())
-    data[-1] ^= 1
-    damaged.write_bytes(data)
-    with pytest.raises(ValueError, match="authentication failed"):
-        api_finder_store.snapshot_files(damaged)
-
-
-def test_api_finder_install_from_uploaded_directory(tmp_path):
-    source = tmp_path / "opt" / "IC617" / "doc" / "finder" / "SKILL"
-    (source / "Core_SKILL").mkdir(parents=True)
-    (source / "Core_SKILL" / "demo.fnd").write_text(
-        '("myApi"\n"myApi( x ) => t"\n"Returns t.")\n', encoding="utf-8"
-    )
-    found = api_finder_store._walk_local_finder_trees(tmp_path)
-    assert source in found
-
-    output = tmp_path / "local-skill" / "api-finder" / "IC617.enc"
-    info = api_finder_store.install_snapshot(source, output)
-    assert info["header"]["file_count"] == 1
-    manifest = api_finder_store.write_manifest(output, info["header"])
-    payload = json.loads(manifest.read_text(encoding="utf-8"))
-    assert payload["entry_count"] == 1
-    assert payload["local_only"] is True
-    assert api_lookup.load_entries(output)[0]["names"] == ["myApi"]
-    with pytest.raises(FileExistsError):
-        api_finder_store.install_snapshot(source, output)
+    assert second.returncode == 1
+    assert "refusing to overwrite" in second.stderr

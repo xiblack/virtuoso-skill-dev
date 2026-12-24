@@ -5,14 +5,12 @@ file. The rule of thumb: **the file should read like an API document with a
 small implementation underneath it**. Loading it defines procedures; calling
 a procedure does the work.
 
-Before writing any Cadence API call or keyword, use a user-installed local
-SKILL API Finder snapshot (`scripts/api_finder_store.py install` populates
-`api-finder/`; the public package ships no Finder data) with
-`scripts/api_lookup.py` when the target release matches. Use its exact
-spelling and syntax; otherwise check the target CIW's SKILL API Finder. See
-[api-finder-first.md](api-finder-first.md).
-Record in the header comments which source was used when a syntax keyword is
-not in the function Finder.
+Before writing any Cadence API call, verify the exact spelling, argument order,
+and return shape against the target host's installed docs via
+`virtuoso-bridge skill-find` / `skill-info` / `doc-search` (or CIW
+`Tools → Finder`). Record in the header comments which source was used when a
+syntax keyword such as `@optional` is verified from the SKILL Language
+reference or a live probe.
 
 ## 1. Header block: the operating manual
 

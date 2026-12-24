@@ -3,5 +3,3 @@ __pycache__/
 .pytest_cache/
 .venv/
 .DS_Store
-
-api-finder/
