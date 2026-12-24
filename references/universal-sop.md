@@ -12,8 +12,10 @@ rationale and examples are in [the skill README](../README.md).
       acceptance criteria are explicit. Ask when a mutation's scope is missing.
 - [ ] **Target:** connection, CIW, Virtuoso release and bridge profile are
       confirmed; never guess from an old run.
-- [ ] **API truth:** signatures and behavior come from installed docs or a
-      minimal live probe; record which one was checked.
+- [ ] **API Finder first:** function/spelling/syntax come from the target CIW's
+      SKILL API Finder (or its installed `.fnd` data when scripted). Fall back
+      to installed docs or a minimal live probe; syntax keywords are checked
+      in the Language reference/live compile. Record which source was used.
 - [ ] **Read-only inventory:** names, counts, types, connectivity, pins/ports
       and current state are captured before any write.
 - [ ] **Isolation:** mutation runs in a scratch/private CIW where possible;
@@ -55,7 +57,9 @@ rationale and examples are in [the skill README](../README.md).
 
 1. Define scope, non-goals and pass/fail criteria.
 2. Confirm bridge status, target CIW and Virtuoso release.
-3. Verify APIs from installed docs or a minimal probe.
+3. Verify APIs in the target CIW's SKILL API Finder first; when unavailable,
+   use installed docs or a minimal probe and record the fallback. Use exact
+   Finder syntax and check keywords separately.
 4. Design public entrypoints/formals/defaults, validation, report fields,
    save/close behavior and undo before coding.
 5. Put source and tests in separate files. Loading is passive.

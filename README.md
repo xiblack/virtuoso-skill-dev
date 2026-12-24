@@ -35,8 +35,13 @@ shipping the bundled examples. The agent-facing checklist is in
    remain read-only.
 2. **Confirm the actual target and version.** Check the live connection and
    record the Virtuoso release, bridge/profile, and library/cell/view. Confirm
-   that the selected CIW belongs to the intended process. Installed API
-   documentation and the actual release override memory of a signature.
+   that the selected CIW belongs to the intended process. For every API call,
+   **query the target CIW's SKILL API Finder first** (on IC 6.1.7: CIW
+   `Tools → Finder`; command-line `cdsFinder`), copy its exact spelling and
+   syntax, then confirm with the installed docs or a live test. Read
+   [api-finder-first.md](references/api-finder-first.md) for the lookup
+   workflow and the function-versus-keyword rule. Installed docs and the actual
+   release override memory of a signature.
 3. **Read-only first, then write.** Inventory names, types, counts, owners and
    current state with non-mutating queries. Build the input map and check
    collisions/omissions against that inventory before any edit. Never assume
@@ -106,9 +111,16 @@ shipping the bundled examples. The agent-facing checklist is in
 2. **Confirm environment.** Check `virtuoso-bridge status`; confirm the docked
    Virtuoso release and docs availability. Never silently reconfigure a shared
    host or start/stop its daemon.
-3. **Verify APIs and signatures.** Use the installed documentation/Finder or a
-   minimal live probe. Note what was actually verified; absence from examples
-   is not evidence that an API does not exist.
+3. **Verify APIs in the Finder first.** Look up each function in the target
+   CIW's SKILL API Finder and copy the exact name, argument order and returns.
+   Use the installed documentation or a minimal live probe when the Finder is
+   unavailable; syntax keywords (`procedure`, `let`, `when`, `@optional`) are
+   checked in the SKILL Language reference/live compile, not the function
+   index. Note what was actually verified; absence from examples is not
+   evidence that an API does not exist. Automation can use `skill-find` /
+   `skill-info` / `doc-search` when the installed docs resolve. The detailed
+   workflow and a name audit of the bundled examples are in
+   [api-finder-first.md](references/api-finder-first.md).
 4. **Design the API before the implementation.** Pick public entrypoints,
    required formals, defaults, validation, report fields, save/close behavior,
    and the undo path. Keep helpers behind a prefix; loading must be passive.

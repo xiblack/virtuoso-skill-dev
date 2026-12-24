@@ -84,11 +84,16 @@ the `virtuoso` skill's connection reference; do not reconfigure a shared host
 just for this test. Record which Virtuoso release/product is loaded before
 making claims about version-specific behavior.
 
-If API details matter (arguments, return values, optional arguments), verify
-them with the installed docs (`virtuoso-bridge doc-info`, `skill-find`,
-`skill-info`, `doc-search`) as described in the `virtuoso` skill's local-docs
-reference. If docs are not discoverable, say so and limit claims to what the
-live test actually demonstrated.
+If API details matter, look the function up in the target CIW's **SKILL API
+Finder first** (on IC 6.1.7: CIW `Tools → Finder`; command-line `cdsFinder`);
+copy its exact syntax and argument/return rules. For automation, use the
+installed-doc route (`virtuoso-bridge doc-info`, `skill-find`, `skill-info`,
+`doc-search`) described in the `virtuoso` skill's local-docs reference, or the
+installed `doc/finder/SKILL/**/*.fnd` data. Syntax keywords such as `procedure`,
+`let`, `when`, `@optional` may be in the installed SKILL Language reference
+rather than the function Finder; verify them separately. If neither source is
+discoverable, say so and limit claims to what the live test demonstrated. See
+[api-finder-first.md](references/api-finder-first.md).
 
 ### 2. Write source and tests as separate files
 
@@ -239,4 +244,5 @@ checklist.
 | How this was verified on a live Virtuoso | [live-verification.md](references/live-verification.md) |
 | Callable SKILL API template, parameter/default conventions, delivery checklist | [api-packaging.md](references/api-packaging.md) |
 | Universal SKILL authoring/operating SOP for any domain, with constraints and stop conditions | [universal-sop.md](references/universal-sop.md) |
+| SKILL API Finder lookup workflow: exact function/keyword names first, with source audit | [api-finder-first.md](references/api-finder-first.md) |
 | Connection, shared CIW, dialogs and docs | the `virtuoso` skill and its references |

@@ -162,6 +162,7 @@ def test_skill_frontmatter_and_required_resources_exist():
         "references/runner-reference.md",
         "references/api-packaging.md",
         "references/universal-sop.md",
+        "references/api-finder-first.md",
         "references/live-verification.md",
     ):
         assert (SKILL_DIR / relative).is_file(), relative
