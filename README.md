@@ -395,6 +395,20 @@ assertions that executed on that installation.
 - Do not commit tokens, `.env` files, lab paths, foundry PDK data, or captured
   proprietary design content. Use synthetic or standard `analogLib` examples.
 
+## Acknowledgements
+
+This skill is built on the open-source
+[virtuoso-bridge-lite](https://github.com/Arcadia-1/virtuoso-bridge-lite)
+project, which provides the bridge, CLI, Python/SKILL execution layer, skills,
+examples, and documentation that make it possible to work with Virtuoso from
+an agent. Many thanks to its maintainers and contributors — in particular
+Zhishuai Zhang, Xintian Li, Nan Sun, and Lu Jie — for making the project
+available under the MIT License.
+
+This is an independent companion skill and is not an official
+virtuoso-bridge-lite product. Any bugs or limitations in this package are ours,
+not theirs.
+
 ## License
 
 MIT, the same license as virtuoso-bridge-lite. See [LICENSE](LICENSE).
