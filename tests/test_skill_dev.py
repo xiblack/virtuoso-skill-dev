@@ -161,16 +161,24 @@ def test_parse_records_decodes_pass_and_failure():
     ]
 
 
-def test_parse_sexpr_fallback_decodes_nested_lists_and_escapes():
-    raw = '(("PASS" "ok" "") ("FAIL" "quoted \\"x\\"" nil))'
-    assert skilldev._parse_sexpr_fallback(raw) == [
-        ["PASS", "ok", ""],
-        ["FAIL", 'quoted "x"', None],
-    ]
-    with pytest.raises(ValueError, match="unclosed"):
-        skilldev._parse_sexpr_fallback('(("PASS" "ok"')
-    with pytest.raises(ValueError, match="unterminated"):
-        skilldev._parse_sexpr_fallback('("unterminated')
+def test_load_remote_reuses_bridge_ops_q_on_fallback():
+    captured = []
+
+    class _StubClient:
+        def execute_skill(self, expr, timeout=30.0, retry_connect=True):
+            captured.append((expr, timeout, retry_connect))
+            return _ok()
+
+    import virtuoso_bridge.virtuoso.basic.bridge as bridge_mod
+
+    orig = bridge_mod._load_il_skill
+    bridge_mod._load_il_skill = None
+    try:
+        skilldev._load_remote(_StubClient(), '/tmp/a"b.il', 15.0, "load source")
+    finally:
+        bridge_mod._load_il_skill = orig
+
+    assert captured == [('load("/tmp/a\\"b.il")', 15.0, False)]
 
 
 def test_parse_records_rejects_nil_and_malformed_values():
@@ -219,11 +227,13 @@ def test_skill_frontmatter_and_required_resources_exist():
         "scripts/skilldev.py",
         "scripts/skilldev_runtime.il",
         "scripts/install-for-agent.sh",
+        "references/bridge-skill-api.md",
         "references/testing-patterns.md",
         "references/language-notes.md",
         "references/runner-reference.md",
         "references/api-packaging.md",
         "references/live-verification.md",
+        "examples/bridge-compose/build_and_test.py",
     ):
         assert (SKILL_DIR / relative).is_file(), relative
 
@@ -441,6 +451,60 @@ def test_run_live_test_timeout_marks_uncertain_and_skips_cleanup(tmp_path):
     assert report["cleanup"].startswith("skipped")
     assert len(report["remote_files"]) == 3
     assert fake.shell_calls == []
+
+
+def test_bridge_compose_example_generates_static_clean_il(tmp_path):
+    mod = _load_module(
+        "vb_test_bridge_compose",
+        SKILL_DIR / "examples" / "bridge-compose" / "build_and_test.py",
+    )
+    source, tests = mod.generate(tmp_path)
+    for path in (source, tests):
+        report = skilldev.scan_file(path)
+        assert report["errors"] == [], (path, report["errors"])
+        assert report["warnings"] == [], (path, report["warnings"])
+    assert "dbOpenCellViewByType" in source.read_text(encoding="utf-8")
+    assert "unwindProtect" in source.read_text(encoding="utf-8")
+
+
+def test_client_from_args_forwards_profile_and_guard():
+    import virtuoso_bridge
+
+    called = {}
+
+    class _StubDialogs:
+        def enable_guard(self):
+            called["guard"] = True
+
+    class _StubClient:
+        dialogs = _StubDialogs()
+
+    orig = virtuoso_bridge.VirtuosoClient
+
+    class _FakeFactory:
+        @classmethod
+        def from_env(cls, *, timeout=30, profile=None, log_to_ciw=True):
+            called["timeout"] = timeout
+            called["profile"] = profile
+            called["log_to_ciw"] = log_to_ciw
+            return _StubClient()
+
+    virtuoso_bridge.VirtuosoClient = _FakeFactory
+    try:
+        args = argparse.Namespace(
+            env=None, timeout=45.0, profile="lab1", guard=True
+        )
+        client = skilldev._client_from_args(args)
+    finally:
+        virtuoso_bridge.VirtuosoClient = orig
+
+    assert isinstance(client, _StubClient)
+    assert called == {
+        "timeout": 45.0,
+        "profile": "lab1",
+        "log_to_ciw": False,
+        "guard": True,
+    }
 
 
 def test_run_live_test_keep_remote_skips_cleanup(tmp_path):

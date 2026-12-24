@@ -5,14 +5,28 @@ description: "Author and live-validate Cadence Virtuoso SKILL (.il) via virtuoso
 
 # Virtuoso SKILL development and live verification
 
-Tight feedback loop for authoring and testing `.il` code: verify APIs against
-the installed Virtuoso docs, write source and tests separately, run the offline
-check, load and run them in Virtuoso, and act on structured PASS/FAIL evidence.
+Tight feedback loop for authoring and testing `.il` code: **reuse
+`virtuoso-bridge-lite`'s SKILL API library first**, verify any uncovered
+Cadence APIs against the installed docs, write custom source and tests
+separately, run the offline check, load and run them in Virtuoso, and act on
+structured PASS/FAIL evidence.
 
 Connection setup, shared-CIW/dialog rules, and Cadence API doc lookup belong to
 the companion `virtuoso` skill (`virtuoso-bridge status`, `doc-info`,
 `skill-find`, `skill-info`, `doc-search`). If that skill is not installed, see
 the [virtuoso-bridge-lite guide](https://virtuoso-bridge.tokenzhang.com/guide/).
+
+## Reuse `virtuoso-bridge-lite` SKILL API as the primary library
+
+- **Prefer existing bridge SKILL builders over raw SKILL strings.** Reuse
+  `virtuoso_bridge.virtuoso.ops` (`q`, `open_cell_view`, `require_view_skill`,
+  `close_current_cellview`, `skill_point`), `virtuoso_bridge.virtuoso.basic.composition`
+  (`compose_skill_script`, `protected_skill`), `virtuoso_bridge.virtuoso.skill_output`
+  (`parse_sexpr`, `decode_skill_output`), and the domain modules
+  (`schematic`, `layout`, `symbol`, `library`, `maestro`) as your SKILL library.
+- **Write custom `.il` code only for the uncovered delta** — Cadence APIs not
+  wrapped by `virtuoso-bridge-lite`, tight in-CIW loops, or standalone `.il`
+  deliverables loaded without Python. See [bridge-skill-api.md](references/bridge-skill-api.md).
 
 ## Scope and safety
 
@@ -83,8 +97,9 @@ silently accept some missing closing parentheses.
 
 ```sh
 python "$SKILL_DIR/scripts/skilldev.py" test source.il source_tests.il --json
-# Multi-file modules: pass one or more --load FILE dependencies before source.il
-python "$SKILL_DIR/scripts/skilldev.py" test source.il source_tests.il --load helper.il --json
+# Multi-file modules / named bridge profile / shared-CIW dialog guard:
+python "$SKILL_DIR/scripts/skilldev.py" test source.il source_tests.il \
+  --load helper.il --profile myprof --guard --json
 ```
 
 The runner re-runs `check` (unless `--no-scan`), uploads runtime, any `--load`
@@ -132,6 +147,7 @@ without losing `errset.errset`, and return a structured alist report. See
 
 | Need | Read |
 | --- | --- |
+| Reuse `virtuoso-bridge-lite` SKILL API builders & ops as a library | [bridge-skill-api.md](references/bridge-skill-api.md) |
 | Test templates, float assertions, read-only & cleanup patterns | [testing-patterns.md](references/testing-patterns.md) |
 | SKILL gotchas verified on IC 6.1.7 (`unwindProtect`, closures, `prog`, etc.) | [language-notes.md](references/language-notes.md) |
 | CLI flags, JSON schema, exit codes, remote cleanup | [runner-reference.md](references/runner-reference.md) |

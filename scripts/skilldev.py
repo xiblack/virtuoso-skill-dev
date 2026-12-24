@@ -31,7 +31,7 @@ import uuid
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
-VERSION = "0.4.1"
+VERSION = "0.5.0"
 SCHEMA_VERSION = 1
 RUNTIME_PATH = Path(__file__).resolve().with_name("skilldev_runtime.il")
 
@@ -341,95 +341,29 @@ def _require_ok(result: Any, phase: str) -> None:
 
 
 def _load_remote(client: Any, remote_path: str, timeout: float, phase: str) -> Any:
-    """Load a remote .il file using the bridge's log-augmenting wrapper.
+    """Load a remote .il file using virtuoso-bridge-lite's SKILL loader API.
 
-    The wrapper reports the real *Error* message from CDS.log instead of only
-    load's line number.  Use execute_skill directly with retry_connect=False so
-    a load with top-level side effects is never replayed after a lost reply.
+    Reuses ``virtuoso_bridge.virtuoso.basic.bridge._load_il_skill`` (for
+    CDS.log ``*Error*`` capture) and ``virtuoso_bridge.virtuoso.ops.q`` for
+    safe SKILL string quoting, with ``retry_connect=False`` so side effects
+    are never replayed after a lost reply.
     """
     try:
         from virtuoso_bridge.virtuoso.basic.bridge import _load_il_skill
 
         skill = _load_il_skill(remote_path)
     except Exception:
-        escaped = remote_path.replace("\\", "\\\\").replace('"', '\\"')
-        skill = 'load("%s")' % escaped
+        from virtuoso_bridge.virtuoso.ops import q
+
+        skill = "load(%s)" % q(remote_path)
     result = client.execute_skill(skill, timeout=timeout, retry_connect=False)
     _require_ok(result, phase)
     return result
 
 
-def _parse_sexpr_fallback(text: str) -> Any:
-    """Minimal pure-Python S-expression parser fallback for vsdevRun() output."""
-    _escapes = {"n": "\n", "t": "\t", "r": "\r", '"': '"', "\\": "\\"}
-    i, n = 0, len(text)
-
-    def skip_ws() -> None:
-        nonlocal i
-        while i < n and text[i].isspace():
-            i += 1
-
-    def parse_value() -> Any:
-        nonlocal i
-        skip_ws()
-        if i >= n:
-            raise ValueError("unexpected end of S-expression")
-        ch = text[i]
-        if ch == "(":
-            i += 1
-            items: List[Any] = []
-            while True:
-                skip_ws()
-                if i >= n:
-                    raise ValueError("unclosed '(' in S-expression")
-                if text[i] == ")":
-                    i += 1
-                    return items
-                items.append(parse_value())
-        if ch == ")":
-            raise ValueError("unexpected ')' in S-expression")
-        if ch == '"':
-            i += 1
-            chars: List[str] = []
-            while i < n:
-                c = text[i]
-                if c == "\\" and i + 1 < n:
-                    nxt = text[i + 1]
-                    chars.append(_escapes.get(nxt, nxt))
-                    i += 2
-                    continue
-                if c == '"':
-                    i += 1
-                    return "".join(chars)
-                chars.append(c)
-                i += 1
-            raise ValueError("unterminated string in S-expression")
-        start = i
-        while i < n and not text[i].isspace() and text[i] not in "()\"":
-            i += 1
-        atom = text[start:i]
-        if atom == "nil":
-            return None
-        if atom == "t":
-            return True
-        return atom
-
-    value = parse_value()
-    skip_ws()
-    if i != n:
-        raise ValueError("trailing characters in S-expression")
-    return value
-
-
-def _parse_sexpr(text: str) -> Any:
-    try:
-        from virtuoso_bridge.virtuoso.skill_output import parse_sexpr
-    except Exception:
-        return _parse_sexpr_fallback(text)
-    return parse_sexpr(text)
-
-
 def _parse_records(output: str) -> List[Dict[str, str]]:
+    from virtuoso_bridge.virtuoso.skill_output import parse_sexpr
+
     raw = (output or "").strip()
     if raw == "nil" or not raw:
         raise RunnerError(
@@ -438,7 +372,7 @@ def _parse_records(output: str) -> List[Dict[str, str]]:
             phase="run",
         )
     try:
-        value = _parse_sexpr(raw)
+        value = parse_sexpr(raw)
     except Exception as exc:
         raise RunnerError("cannot parse vsdevRun() output: %s" % exc, phase="run")
     if not isinstance(value, list) or not value:
@@ -515,7 +449,14 @@ def _client_from_args(args: argparse.Namespace) -> Any:
                 "cannot use --env %s: %s" % (args.env, exc), phase="setup"
             )
     try:
-        return VirtuosoClient.from_env(timeout=args.timeout, log_to_ciw=False)
+        client = VirtuosoClient.from_env(
+            timeout=args.timeout,
+            profile=getattr(args, "profile", None),
+            log_to_ciw=False,
+        )
+        if getattr(args, "guard", False) and hasattr(client, "dialogs"):
+            client.dialogs.enable_guard()
+        return client
     except Exception as exc:
         raise RunnerError(
             "cannot create a Virtuoso bridge client: %s" % exc, phase="setup"
@@ -843,6 +784,17 @@ def build_parser() -> argparse.ArgumentParser:
         help="extra .il dependency file to scan and load before SOURCE (repeatable)",
     )
     test.add_argument("--env", metavar="FILE", help="explicit virtuoso-bridge .env file")
+    test.add_argument(
+        "-p",
+        "--profile",
+        metavar="PROFILE",
+        help="virtuoso-bridge profile name forwarded to VirtuosoClient.from_env()",
+    )
+    test.add_argument(
+        "--guard",
+        action="store_true",
+        help="enable virtuoso-bridge shared-CIW dialog guard (client.dialogs.enable_guard())",
+    )
     test.add_argument(
         "--timeout",
         type=float,

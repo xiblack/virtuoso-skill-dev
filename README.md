@@ -11,17 +11,15 @@
 → 离线静态检查 (check) → 载入 live CIW 执行单测 (test) → 按结构化 PASS/FAIL 证据迭代
 ```
 
-本技能作为 `virtuoso-bridge-lite` 自带 `virtuoso` skill 的互补插件，聚焦于
-**SKILL 代码本身的离线门禁与单测闭环**；bridge 连接、共享 CIW 规则与 Cadence
-文档检索（`doc-info` / `skill-find` / `skill-info` / `doc-search`）直接复用
-`virtuoso-bridge-lite` 原生能力，不重复造轮子。
+本技能以 [virtuoso-bridge-lite](https://github.com/Arcadia-1/virtuoso-bridge-lite)
+的 **SKILL API 接口函数作为核心基础库**（直接复用 `VirtuosoClient`、`skill_output.parse_sexpr`、`virtuoso.ops`、`basic.composition` 及 `schematic`/`layout`/`symbol`/`maestro` 等 SKILL 构造与执行接口），聚焦于**自定义 `.il` 代码的离线门禁与 Virtuoso 内单测闭环**；不重复造轮子，连接管理、共享 CIW 守卫与 Cadence 文档检索（`doc-info` / `skill-find` / `skill-info` / `doc-search`）均直接复用上游库。
 
 ## 功能一览
 
 | 功能 | 入口 | 说明 |
 |---|---|---|
 | 离线静态检查 | `scripts/skilldev.py check FILE...` | 不连 Virtuoso，检查括号/字符串/块注释闭合、重复顶层 `procedure`/`defun` 定义，并告警 `exit`、GUI 弹窗、删除、shell、仿真等危险调用。 |
-| 真实 Virtuoso 单元测试 | `scripts/skilldev.py test SOURCE TESTS [--load DEP]` | 通过 `virtuoso-bridge-lite` 上传 runtime、可选依赖、源码与测试至随机 ASCII `/tmp/vsd_<id>_*.il`，按序加载并逐条执行 `vsdevTest`，返回结构化 PASS/FAIL 报告。 |
+| 真实 Virtuoso 单元测试 | `scripts/skilldev.py test SOURCE TESTS [--load DEP] [--profile P] [--guard]` | 直接复用 `virtuoso-bridge-lite` 客户端与 SKILL API 上传 runtime、可选依赖、源码与测试至随机 ASCII `/tmp/vsd_<id>_*.il`，按序加载并逐条执行 `vsdevTest`，返回结构化 PASS/FAIL 报告。 |
 | JSON 报告与退出码 | `--json` | 输出 `status`、`run_id`、`summary`、`results`、`error`、`uncertain`、`cleanup`；退出码 `0/1/2` 区分通过、失败与无结论错误。 |
 | Virtuoso 内测试 Harness | `scripts/skilldev_runtime.il` | 提供 `vsdevReset`、`vsdevTest`、`vsdevRun`、`vsdevEqual`、`vsdevNear`、`vsdevTrue`、`vsdevFail`、`vsdevError`、`vsdevErrorMatch`。 |
 | SKILL 实战参考 | `references/` | IC 6.1.7 实测踩坑笔记（`language-notes.md`）、测试写法模板（`testing-patterns.md`）、可调用库封装规范（`api-packaging.md`）、Runner 协议与实测记录。 |
@@ -124,12 +122,13 @@ vsdevTest("rejects nil"
 | [`scripts/skilldev.py`](scripts/skilldev.py) | 离线静态检查器与 live 测试 runner CLI |
 | [`scripts/skilldev_runtime.il`](scripts/skilldev_runtime.il) | 在 Virtuoso 内运行的轻量经典 SKILL harness |
 | [`scripts/install-for-agent.sh`](scripts/install-for-agent.sh) | 宿无关的 skill 目录复制安装脚本 |
+| [`references/bridge-skill-api.md`](references/bridge-skill-api.md) | 复用 `virtuoso-bridge-lite` SKILL API 接口函数作为基础库的目录与组合模式 |
 | [`references/language-notes.md`](references/language-notes.md) | IC 6.1.7 实测 SKILL 常见语义坑 |
 | [`references/testing-patterns.md`](references/testing-patterns.md) | 测试编写模板、浮点断言、只读与清理模式 |
 | [`references/api-packaging.md`](references/api-packaging.md) | 可复用 SKILL 函数库封装模板与交付检查表 |
 | [`references/runner-reference.md`](references/runner-reference.md) | CLI 选项、JSON 协议、错误分类与清理行为 |
 | [`references/live-verification.md`](references/live-verification.md) | Virtuoso 6.1.7-64b 实测验证记录 |
-| [`examples/`](examples/) | `clamp` 与只读 `db-read` 示例套件 |
+| [`examples/`](examples/) | `clamp`、只读 `db-read` 以及复用 `virtuoso-bridge-lite` 构造 SKILL 的 `bridge-compose` 示例 |
 | [`tests/test_skill_dev.py`](tests/test_skill_dev.py) | 离线单元测试（无需 Cadence license） |
 
 ## 致谢与许可证

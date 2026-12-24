@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.5.0 - 2026-12-24
+
+- Adopt `virtuoso-bridge-lite`'s SKILL API library as the primary building
+  block across both the runner and authoring workflow.
+- Refactor `scripts/skilldev.py` to reuse `virtuoso-bridge-lite` APIs directly:
+  `virtuoso_bridge.virtuoso.skill_output.parse_sexpr` (removing the duplicate
+  custom S-expr fallback), `virtuoso_bridge.virtuoso.ops.q`,
+  `VirtuosoClient.from_env(profile=...)` (`--profile`), and
+  `client.dialogs.enable_guard()` (`--guard`).
+- Add `references/bridge-skill-api.md` cataloging `virtuoso-bridge-lite`'s
+  SKILL builder/ops libraries (`ops`, `basic.composition`, `schematic`,
+  `layout`, `symbol`, `library`, `maestro`) and composition patterns.
+- Add runnable example `examples/bridge-compose/build_and_test.py` showing how
+  to generate and statically check `.il` procedures composed directly from
+  `virtuoso-bridge-lite` SKILL API builders.
+- Expand offline test suite to cover `--profile`, `--guard`, `q()` load
+  fallback, and the `bridge-compose` example.
+
 ## 0.4.1 - 2026-12-24
 
 - Fix `vsdevError(fn)` in `scripts/skilldev_runtime.il`: check `errset(...)`
