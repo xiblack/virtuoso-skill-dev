@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- Thank the `virtuoso-bridge-lite` maintainers and contributors in the README.
+- Make SKILL function/keyword names Finder-first: query the local IC 6.1.7
+  API Finder snapshot via `scripts/api_lookup.py` before the live CIW Finder;
+  fall back for other releases or misses.
+- Add `scripts/skill_help.py` to query this skill's CLI commands, harness
+  functions, helper scripts and Markdown usage documentation offline.
+- The portable installer copies a local `api-finder/` snapshot when present;
+  the Cadence documentation snapshot is local-only and excluded from the repo.
+- Offline tests are now 18 (API Finder parser/CLI and skill_help coverage).
+
 ## 0.1.0 - 2026-12-24
 
 - Initial public, host-neutral skill package for authoring and live-validating
