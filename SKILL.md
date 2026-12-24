@@ -97,6 +97,10 @@ rather than the function Finder; verify them separately. If no source is
 discoverable, say so and limit claims to what the live test demonstrated. See
 [api-finder-first.md](references/api-finder-first.md).
 
+For this skill's own commands and harness functions, query
+`scripts/skill_help.py` (`--list`, `<name>`, `--search <text>`, `--json`)
+instead of guessing; it searches `SKILL.md`, `README.md` and `references/`.
+
 ### 2. Write source and tests as separate files
 
 Keep reusable functions in `source.il`; put no top-level test side effects in

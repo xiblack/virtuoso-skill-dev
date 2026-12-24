@@ -30,6 +30,7 @@ def _load_module(name: str, path: Path):
 
 skilldev = _load_module("vb_test_skill_dev", SCRIPT)
 api_lookup = _load_module("vb_test_api_lookup", SKILL_DIR / "scripts" / "api_lookup.py")
+skill_help = _load_module("vb_test_skill_help", SKILL_DIR / "scripts" / "skill_help.py")
 API_LOOKUP = SKILL_DIR / "scripts" / "api_lookup.py"
 
 
@@ -253,3 +254,26 @@ def test_api_lookup_cli_uses_finder_dir_and_json(tmp_path):
     )
     assert missing.returncode == 1
     assert "No match" in missing.stderr
+
+
+def test_skill_help_has_public_functions_and_doc_search():
+    entry = skill_help.find_function("vsdevTest")
+    assert entry is not None
+    assert entry["kind"] == "harness"
+    assert "zero-argument" in entry["summary"]
+    matches = skill_help.search_docs("timeout", limit=5)
+    assert matches
+    assert all("file" in item and "line" in item for item in matches)
+
+
+def test_skill_help_cli_json_returns_function_details():
+    result = subprocess.run(
+        [sys.executable, str(SKILL_DIR / "scripts" / "skill_help.py"), "check", "--json"],
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert result.returncode == 0, result.stderr
+    payload = json.loads(result.stdout)
+    assert payload["name"] == "check"
+    assert payload["kind"] == "CLI"

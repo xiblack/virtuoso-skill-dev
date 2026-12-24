@@ -194,6 +194,7 @@ constraints remain in force in every domain.
 | [`SKILL.md`](SKILL.md) | Agent entrypoint: workflow, safety rules, when to read each reference. |
 | [`scripts/skilldev.py`](scripts/skilldev.py) | Offline checker and live test runner (CLI). |
 | [`scripts/api_lookup.py`](scripts/api_lookup.py) | Search the local SKILL API Finder snapshot (`api-finder/`) or any `--finder-dir` `.fnd` tree. |
+| [`scripts/skill_help.py`](scripts/skill_help.py) | Offline query of this skill's CLI commands, harness functions, helper scripts and Markdown usage docs. |
 | [`scripts/skilldev_runtime.il`](scripts/skilldev_runtime.il) | Tiny classic-SKILL harness loaded inside Virtuoso. |
 | [`references/`](references/) | Language notes, test patterns, runner protocol, live evidence. |
 | [`examples/clamp`](examples/clamp) | Pure-SKILL example with six passing live tests. |
@@ -279,6 +280,28 @@ export PYTHON="python3"   # or .venv/bin/python where that is the configured int
 
 The runner is intentionally not pinned to a particular virtualenv. Run it with
 the interpreter that can `import virtuoso_bridge`.
+
+## Query this skill's functions and usage
+
+Before guessing what a command or harness function does, ask the skill itself:
+
+```sh
+"$PYTHON" "$SKILL_DIR/scripts/skill_help.py"              # overview
+"$PYTHON" "$SKILL_DIR/scripts/skill_help.py" --list       # public names by kind
+"$PYTHON" "$SKILL_DIR/scripts/skill_help.py" vsdevTest    # signature, purpose, example, docs
+"$PYTHON" "$SKILL_DIR/scripts/skill_help.py" check --json # machine-readable summary
+"$PYTHON" "$SKILL_DIR/scripts/skill_help.py" --search timeout
+```
+
+`skill_help.py` is offline and searches `SKILL.md`, `README.md` and
+`references/*.md`; known names also return their signature, a short purpose,
+examples, caveats and the document to read. For **Cadence SKILL API** names and
+syntax (for example `schCheck` or `dbOpenCellViewByType`), use
+`scripts/api_lookup.py` with the local `api-finder/` snapshot instead:
+
+```sh
+"$PYTHON" "$SKILL_DIR/scripts/api_lookup.py" schCheck
+```
 
 ## Quick start
 
