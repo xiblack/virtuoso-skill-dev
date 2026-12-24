@@ -1,0 +1,24 @@
+name: offline tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install pytest
+          # The runner's optional JSON-result parsing imports this package.
+          # CI tests are offline; they never open a Virtuoso connection.
+          python -m pip install "git+https://github.com/Arcadia-1/virtuoso-bridge-lite.git"
+      - name: Offline checks
+        run: python -m pytest tests -q
