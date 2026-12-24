@@ -13,7 +13,7 @@ python "$SKILL_DIR/scripts/skilldev.py" check source.il --json --strict-warnings
 
 # Live: load source and tests, then run registered tests
 python "$SKILL_DIR/scripts/skilldev.py" test source.il tests.il
-python "$SKILL_DIR/scripts/skilldev.py" test source.il tests.il --json
+python "$SKILL_DIR/scripts/skilldev.py" test source.il tests.il --load helper.il --json
 python "$SKILL_DIR/scripts/skilldev.py" test source.il tests.il --env /path/to/.env
 python "$SKILL_DIR/scripts/skilldev.py" test source.il tests.il --timeout 60
 python "$SKILL_DIR/scripts/skilldev.py" test source.il tests.il --keep-remote
@@ -74,7 +74,7 @@ A successful live report looks like this (paths shortened):
 {
   "schema_version": 1,
   "tool": "virtuoso-skill-dev",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "run_id": "5822e8f3d918",
   "status": "passed",
   "source": "examples/clamp/clamp.il",

@@ -41,10 +41,11 @@ no automatic truthiness check. Use `vsdevTrue`, `vsdevEqual`, `vsdevFail`, or
   `0` or `""` as false in SKILL; both are non-nil.
 - `vsdevFail(message)` is a readable unconditional failure for a branch that
   should not be reached.
-- `vsdevError(fn)` passes if calling the zero-argument `fn` raises *any* SKILL
-  error. It does not compare the error text. If the message is part of the
-  contract, write a custom assertion that inspects `errset.errset` or the
-  returned error value.
+- `vsdevError(fn)` passes only if calling the zero-argument `fn` raises a SKILL
+  error (returning `nil` normally still fails). Use `vsdevErrorMatch(fn pattern)`
+  when the error message text is part of the contract.
+- `vsdevNear(actual expected tolerance)` checks numeric proximity
+  `|actual - expected| <= tolerance` for floating-point results.
 
 For floating-point results, don't compare exact decimals. A small helper keeps
 the message useful:
@@ -88,7 +89,7 @@ cleanup form:
 ```skill
 vsdevTest("reads analogLib/res/symbol"
   lambda(() vsdevEqual(
-    vsdevExampleReadSymbolInfo("analogLib" "res" "symbol")
+    demoReadSymbolInfo("analogLib" "res" "symbol")
     list("analogLib" "res" "symbol"))))
 ```
 
@@ -138,7 +139,7 @@ rollback layer.
 
 ```skill
 vsdevTest("rejects an inverted range"
-  lambda(() vsdevError(lambda(() vsdevExampleClamp(5 10 0)))))
+  lambda(() vsdevError(lambda(() demoClamp(5 10 0)))))
 ```
 
 `vsdevError` passes for *any* error. To ensure the correct error, catch it

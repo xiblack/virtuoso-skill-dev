@@ -25,12 +25,13 @@ import argparse
 import json
 import math
 import re
+import shlex
 import sys
 import uuid
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
-VERSION = "0.4.0"
+VERSION = "0.4.1"
 SCHEMA_VERSION = 1
 RUNTIME_PATH = Path(__file__).resolve().with_name("skilldev_runtime.il")
 
@@ -38,30 +39,35 @@ EXIT_OK = 0
 EXIT_FAILED = 1
 EXIT_ERROR = 2
 
+def _call_pattern(names_regex: str) -> re.Pattern:
+    """Match both C-style `name(` and Lisp-style `(name ...)` / `(name)` calls."""
+    return re.compile(
+        r"(?:\b(?:%s)\s*\(|\(\s*(?:%s)(?=\s|\)|$))" % (names_regex, names_regex)
+    )
+
+
 # Calls that deserve a human look before running arbitrary code in a shared
 # CIW.  They are warnings only: a test of a GUI helper or a mutation workflow
 # may legitimately contain them.
 RISKY_CALLS: Sequence[Tuple[re.Pattern, str]] = (
     (
-        re.compile(r"\bexit\s*\("),
+        _call_pattern(r"exit"),
         "exit() can terminate the selected Virtuoso process",
     ),
     (
-        re.compile(r"\b(?:hiForm|hiDisplayForm|hiCreateForm|hiCreateAppForm|hiShowForm)\s*\("),
+        _call_pattern(r"hiForm|hiDisplayForm|hiCreateForm|hiCreateAppForm|hiShowForm"),
         "a GUI form can block the CIW until a human dismisses it",
     ),
     (
-        re.compile(r"\b(?:dbDelete\w*|ddDelete\w*|ddPurge\w*|deleteFile|deleteDir)\s*\("),
+        _call_pattern(r"dbDelete\w*|ddDelete\w*|ddPurge\w*|deleteFile|deleteDir"),
         "can delete design data or files; make sure the test owns the target",
     ),
     (
-        re.compile(r"\b(?:system|sh|ipcBeginProcess)\s*\("),
+        _call_pattern(r"system|sh|ipcBeginProcess"),
         "can run shell commands or spawn processes with the user's permissions",
     ),
     (
-        re.compile(
-            r"\b(?:maeRunSimulation|maeOpenSetup|createNetlist|saveCurrentCellview)\s*\("
-        ),
+        _call_pattern(r"maeRunSimulation|maeOpenSetup|createNetlist|saveCurrentCellview"),
         "can start expensive EDA work or save/modify design state",
     ),
 )
@@ -353,9 +359,77 @@ def _load_remote(client: Any, remote_path: str, timeout: float, phase: str) -> A
     return result
 
 
-def _parse_records(output: str) -> List[Dict[str, str]]:
-    from virtuoso_bridge.virtuoso.skill_output import parse_sexpr
+def _parse_sexpr_fallback(text: str) -> Any:
+    """Minimal pure-Python S-expression parser fallback for vsdevRun() output."""
+    _escapes = {"n": "\n", "t": "\t", "r": "\r", '"': '"', "\\": "\\"}
+    i, n = 0, len(text)
 
+    def skip_ws() -> None:
+        nonlocal i
+        while i < n and text[i].isspace():
+            i += 1
+
+    def parse_value() -> Any:
+        nonlocal i
+        skip_ws()
+        if i >= n:
+            raise ValueError("unexpected end of S-expression")
+        ch = text[i]
+        if ch == "(":
+            i += 1
+            items: List[Any] = []
+            while True:
+                skip_ws()
+                if i >= n:
+                    raise ValueError("unclosed '(' in S-expression")
+                if text[i] == ")":
+                    i += 1
+                    return items
+                items.append(parse_value())
+        if ch == ")":
+            raise ValueError("unexpected ')' in S-expression")
+        if ch == '"':
+            i += 1
+            chars: List[str] = []
+            while i < n:
+                c = text[i]
+                if c == "\\" and i + 1 < n:
+                    nxt = text[i + 1]
+                    chars.append(_escapes.get(nxt, nxt))
+                    i += 2
+                    continue
+                if c == '"':
+                    i += 1
+                    return "".join(chars)
+                chars.append(c)
+                i += 1
+            raise ValueError("unterminated string in S-expression")
+        start = i
+        while i < n and not text[i].isspace() and text[i] not in "()\"":
+            i += 1
+        atom = text[start:i]
+        if atom == "nil":
+            return None
+        if atom == "t":
+            return True
+        return atom
+
+    value = parse_value()
+    skip_ws()
+    if i != n:
+        raise ValueError("trailing characters in S-expression")
+    return value
+
+
+def _parse_sexpr(text: str) -> Any:
+    try:
+        from virtuoso_bridge.virtuoso.skill_output import parse_sexpr
+    except Exception:
+        return _parse_sexpr_fallback(text)
+    return parse_sexpr(text)
+
+
+def _parse_records(output: str) -> List[Dict[str, str]]:
     raw = (output or "").strip()
     if raw == "nil" or not raw:
         raise RunnerError(
@@ -364,7 +438,7 @@ def _parse_records(output: str) -> List[Dict[str, str]]:
             phase="run",
         )
     try:
-        value = parse_sexpr(raw)
+        value = _parse_sexpr(raw)
     except Exception as exc:
         raise RunnerError("cannot parse vsdevRun() output: %s" % exc, phase="run")
     if not isinstance(value, list) or not value:
@@ -395,20 +469,23 @@ def _parse_records(output: str) -> List[Dict[str, str]]:
     return records
 
 
-def _remote_paths(run_id: str) -> Dict[str, str]:
+def _remote_paths(run_id: str, dep_count: int = 0) -> Dict[str, str]:
     stem = "/tmp/vsd_%s" % run_id
-    return {
+    paths = {
         "runtime": stem + "_runtime.il",
         "source": stem + "_source.il",
         "tests": stem + "_tests.il",
     }
+    for idx in range(dep_count):
+        paths["dep%d" % idx] = "%s_dep%d.il" % (stem, idx)
+    return paths
 
 
 def _cleanup(client: Any, remote: Iterable[str], timeout: float) -> Optional[str]:
     paths = list(remote)
     if not paths:
         return None
-    command = "rm -f " + " ".join(paths)
+    command = "rm -f " + " ".join(shlex.quote(path) for path in paths)
     try:
         result = client.run_shell_command(command, timeout=timeout)
     except Exception as exc:  # cleanup is best effort; never hide the test result
@@ -445,19 +522,24 @@ def _client_from_args(args: argparse.Namespace) -> Any:
         )
 
 
+def _extra_loads(args: argparse.Namespace) -> List[Path]:
+    return list(getattr(args, "load", None) or [])
+
+
 def _upload_all(
     args: argparse.Namespace,
     client: Any,
     remote: Dict[str, str],
     uploaded: List[str],
 ) -> None:
-    local = {
-        "runtime": RUNTIME_PATH,
-        "source": args.source.resolve(),
-        "tests": args.tests.resolve(),
-    }
-    for role in ("runtime", "source", "tests"):
-        path = local[role]
+    extra = _extra_loads(args)
+    items: List[Tuple[str, Path]] = [("runtime", RUNTIME_PATH)]
+    for idx, dep_path in enumerate(extra):
+        items.append(("dep%d" % idx, dep_path.resolve()))
+    items.append(("source", args.source.resolve()))
+    items.append(("tests", args.tests.resolve()))
+
+    for role, path in items:
         if not path.is_file():
             raise RunnerError("%s file not found: %s" % (role, path), phase="upload")
         try:
@@ -475,8 +557,9 @@ def run_live_test(
     *,
     scan_reports: Optional[List[Dict[str, Any]]] = None,
 ) -> Tuple[int, Dict[str, Any]]:
+    extra = _extra_loads(args)
     run_id = uuid.uuid4().hex[:12]
-    remote = _remote_paths(run_id)
+    remote = _remote_paths(run_id, dep_count=len(extra))
     report: Dict[str, Any] = {
         "schema_version": SCHEMA_VERSION,
         "tool": "virtuoso-skill-dev",
@@ -494,6 +577,8 @@ def run_live_test(
         "remote_files": [],
         "cleanup": "not-needed",
     }
+    if extra:
+        report["loads"] = [str(p) for p in extra]
     if scan_reports is not None:
         for item in scan_reports:
             report["warnings"].extend(
@@ -512,6 +597,8 @@ def run_live_test(
         _load_remote(client, remote["runtime"], args.timeout, "load runtime")
         reset = client.execute_skill("vsdevReset()", timeout=args.timeout, retry_connect=False)
         _require_ok(reset, "reset harness")
+        for idx in range(len(extra)):
+            _load_remote(client, remote["dep%d" % idx], args.timeout, "load dep%d" % idx)
         _load_remote(client, remote["source"], args.timeout, "load source")
         _load_remote(client, remote["tests"], args.timeout, "load tests")
 
@@ -653,10 +740,11 @@ def _cmd_check(args: argparse.Namespace) -> int:
 def _cmd_test(args: argparse.Namespace) -> int:
     source = args.source
     tests = args.tests
+    extra = _extra_loads(args)
     reports: List[Dict[str, Any]] = []
     scan_errors: List[str] = []
     if not args.no_scan:
-        for path in (source, tests):
+        for path in (*extra, source, tests):
             if not path.is_file():
                 message = "file not found: %s" % path
                 if args.json:
@@ -746,6 +834,14 @@ def build_parser() -> argparse.ArgumentParser:
     )
     test.add_argument("source", type=Path)
     test.add_argument("tests", type=Path)
+    test.add_argument(
+        "--load",
+        action="append",
+        default=[],
+        type=Path,
+        metavar="FILE",
+        help="extra .il dependency file to scan and load before SOURCE (repeatable)",
+    )
     test.add_argument("--env", metavar="FILE", help="explicit virtuoso-bridge .env file")
     test.add_argument(
         "--timeout",

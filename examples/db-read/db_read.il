@@ -1,7 +1,7 @@
 ;;; Read-only database example.  Requires the standard analogLib library;
 ;;; adapt the library/cell/view to match the installation under test.
 
-procedure(vsdevExampleReadSymbolInfo(lib cell view)
+procedure(demoReadSymbolInfo(lib cell view)
   let((cv info)
     cv = dbOpenCellViewByType(lib cell view nil "r")
     unless(cv

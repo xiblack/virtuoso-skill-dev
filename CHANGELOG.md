@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.4.1 - 2026-12-24
+
+- Fix `vsdevError(fn)` in `scripts/skilldev_runtime.il`: check `errset(...)`
+  directly instead of `car(errset(...))` so a call that returns `nil` without
+  raising an error properly fails; suppress expected error chatter in CIW via
+  `errset(... nil)`.
+- Validate that `fn` passed to `vsdevTest(name fn)` is a callable function
+  object or defined function symbol at registration time.
+- Add `vsdevNear(actual expected tolerance)` and `vsdevErrorMatch(fn pattern)`
+  assertion helpers to `scripts/skilldev_runtime.il`.
+- Match both C-style and Lisp-style calls (`(exit 1)`, `(system ...)`, etc.)
+  in `RISKY_CALLS` static scan warnings.
+- Add repeatable `--load FILE` option to `scripts/skilldev.py test` for
+  multi-file SKILL dependencies, shell-quote cleanup paths, and add a
+  pure-Python S-expression parser fallback.
+- Rename bundled example functions from `vsdevExample*` to `demo*` so examples
+  do not use the harness's reserved `vsdev*` prefix.
+- Expand offline unit tests (25) with mocked `VirtuosoClient` coverage of
+  `run_live_test()` (pass, fail, `--load`, load error, `--keep-remote`, and
+  timeout `uncertain=True` no-cleanup behavior).
+
 ## 0.4.0 - 2026-12-24
 
 - Streamline the skill around its core value: offline `.il` checks

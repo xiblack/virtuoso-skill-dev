@@ -21,9 +21,9 @@
 | 功能 | 入口 | 说明 |
 |---|---|---|
 | 离线静态检查 | `scripts/skilldev.py check FILE...` | 不连 Virtuoso，检查括号/字符串/块注释闭合、重复顶层 `procedure`/`defun` 定义，并告警 `exit`、GUI 弹窗、删除、shell、仿真等危险调用。 |
-| 真实 Virtuoso 单元测试 | `scripts/skilldev.py test SOURCE TESTS` | 通过 `virtuoso-bridge-lite` 上传 runtime、源码与测试至随机 ASCII `/tmp/vsd_<id>_*.il`，加载并逐条执行 `vsdevTest`，返回结构化 PASS/FAIL 报告。 |
+| 真实 Virtuoso 单元测试 | `scripts/skilldev.py test SOURCE TESTS [--load DEP]` | 通过 `virtuoso-bridge-lite` 上传 runtime、可选依赖、源码与测试至随机 ASCII `/tmp/vsd_<id>_*.il`，按序加载并逐条执行 `vsdevTest`，返回结构化 PASS/FAIL 报告。 |
 | JSON 报告与退出码 | `--json` | 输出 `status`、`run_id`、`summary`、`results`、`error`、`uncertain`、`cleanup`；退出码 `0/1/2` 区分通过、失败与无结论错误。 |
-| Virtuoso 内测试 Harness | `scripts/skilldev_runtime.il` | 提供 `vsdevReset`、`vsdevTest`、`vsdevRun`、`vsdevEqual`、`vsdevTrue`、`vsdevFail`、`vsdevError`（83 行经典 SKILL）。 |
+| Virtuoso 内测试 Harness | `scripts/skilldev_runtime.il` | 提供 `vsdevReset`、`vsdevTest`、`vsdevRun`、`vsdevEqual`、`vsdevNear`、`vsdevTrue`、`vsdevFail`、`vsdevError`、`vsdevErrorMatch`。 |
 | SKILL 实战参考 | `references/` | IC 6.1.7 实测踩坑笔记（`language-notes.md`）、测试写法模板（`testing-patterns.md`）、可调用库封装规范（`api-packaging.md`）、Runner 协议与实测记录。 |
 | 任意 Agent 安装 | `scripts/install-for-agent.sh <skills-dir>` | 按开放 Agent Skills 规范复制到任意宿主的 skills 目录，拒绝覆盖已有安装。 |
 | 示例与离线测试 | `examples/`、`tests/` | 自带纯 SKILL `clamp`（6 个 live 测试）与只读 `analogLib` `db-read`（2 个 live 测试）示例，以及离线 `pytest` 套件。 |

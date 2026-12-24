@@ -6,11 +6,13 @@ licensed session.
 """
 from __future__ import annotations
 
+import argparse
 import importlib.util
 import json
 from pathlib import Path
 import subprocess
 import sys
+from types import SimpleNamespace
 
 import pytest
 
@@ -86,13 +88,33 @@ def test_scan_warns_about_duplicate_procedure_definitions():
 def test_scan_warns_about_risky_calls_without_blocking():
     report = skilldev.scan_text(
         "procedure(myPrefixRisky()\n"
-        '  exit(1)\n'
-        "  system(\"true\")\n"
+        "  exit(1)\n"
+        '  system("true")\n'
         "  ddDeleteObj(obj)\n"
         "  hiDisplayForm(form)\n"
         ")\n"
     )
     assert report["errors"] == []
+    messages = "\n".join(item["message"] for item in report["warnings"])
+    assert "exit()" in messages
+    assert "shell commands" in messages
+    assert "delete design data" in messages
+    assert "GUI form" in messages
+
+
+def test_scan_warns_about_lisp_style_risky_calls_without_false_positives():
+    report = skilldev.scan_text(
+        "(defun myPrefixLispRisky ()\n"
+        "  (exit)\n"
+        '  (system "true")\n'
+        "  (ddDeleteObj obj)\n"
+        "  (hiDisplayForm form)\n"
+        "  (myexit 1)\n"
+        "  (exit_helper 1)\n"
+        ")\n"
+    )
+    assert report["errors"] == []
+    assert len(report["warnings"]) == 4
     messages = "\n".join(item["message"] for item in report["warnings"])
     assert "exit()" in messages
     assert "shell commands" in messages
@@ -106,6 +128,27 @@ def test_scan_file_reports_unreadable_path(tmp_path):
     assert "cannot read file" in report["errors"][0]["message"]
 
 
+def test_runtime_il_is_static_clean_and_vsdev_error_checks_errset_directly():
+    runtime = SKILL_DIR / "scripts" / "skilldev_runtime.il"
+    report = skilldev.scan_file(runtime)
+    assert report["errors"] == []
+    assert report["warnings"] == []
+    names = {item["name"] for item in report["definitions"]}
+    assert {
+        "vsdevReset",
+        "vsdevTest",
+        "vsdevEqual",
+        "vsdevNear",
+        "vsdevTrue",
+        "vsdevFail",
+        "vsdevError",
+        "vsdevErrorMatch",
+        "vsdevRun",
+    }.issubset(names)
+    text = runtime.read_text(encoding="utf-8")
+    assert "car(errset(" not in text
+
+
 def test_parse_records_decodes_pass_and_failure():
     output = (
         '(("PASS" "keeps in range" "") '
@@ -116,6 +159,18 @@ def test_parse_records_decodes_pass_and_failure():
         {"name": "keeps in range", "status": "pass", "message": ""},
         {"name": "rejects nil", "status": "fail", "message": "expected 3, got nil"},
     ]
+
+
+def test_parse_sexpr_fallback_decodes_nested_lists_and_escapes():
+    raw = '(("PASS" "ok" "") ("FAIL" "quoted \\"x\\"" nil))'
+    assert skilldev._parse_sexpr_fallback(raw) == [
+        ["PASS", "ok", ""],
+        ["FAIL", 'quoted "x"', None],
+    ]
+    with pytest.raises(ValueError, match="unclosed"):
+        skilldev._parse_sexpr_fallback('(("PASS" "ok"')
+    with pytest.raises(ValueError, match="unterminated"):
+        skilldev._parse_sexpr_fallback('("unterminated')
 
 
 def test_parse_records_rejects_nil_and_malformed_values():
@@ -136,6 +191,10 @@ def test_remote_paths_are_unique_and_contiguous_per_run():
     assert len(set(first.values())) == 3
     assert set(first.values()).isdisjoint(second.values())
 
+    with_deps = skilldev._remote_paths("cccccccccccc", dep_count=2)
+    assert set(with_deps) == {"runtime", "dep0", "dep1", "source", "tests"}
+    assert len(set(with_deps.values())) == 5
+
 
 def test_bundled_example_il_files_are_static_clean():
     files = sorted((SKILL_DIR / "examples").rglob("*.il"))
@@ -144,6 +203,8 @@ def test_bundled_example_il_files_are_static_clean():
         report = skilldev.scan_file(path)
         assert report["errors"] == [], (path, report["errors"])
         assert report["warnings"] == [], (path, report["warnings"])
+        for defn in report["definitions"]:
+            assert not defn["name"].startswith("vsdev"), (path, defn)
 
 
 def test_skill_frontmatter_and_required_resources_exist():
@@ -235,3 +296,159 @@ def test_install_script_copies_skill_and_refuses_overwrite(tmp_path):
     )
     assert second.returncode == 1
     assert "refusing to overwrite" in second.stderr
+
+
+# ---------------------------------------------------------------------------
+# Mocked VirtuosoClient tests for run_live_test()
+# ---------------------------------------------------------------------------
+
+
+def _ok(output: str = "t"):
+    return SimpleNamespace(ok=True, output=output, errors=[], metadata={}, status="ok")
+
+
+def _err(errors, *, metadata=None):
+    return SimpleNamespace(
+        ok=False, output="", errors=list(errors), metadata=metadata or {}, status="error"
+    )
+
+
+class _FakeClient:
+    def __init__(self, responses):
+        self.responses = list(responses)
+        self.uploads = []
+        self.skill_calls = []
+        self.shell_calls = []
+
+    def upload_file(self, local_path, remote_path, timeout=30.0):
+        self.uploads.append((local_path, remote_path, timeout))
+        return _ok()
+
+    def execute_skill(self, expr, timeout=30.0, retry_connect=True):
+        self.skill_calls.append((expr, timeout, retry_connect))
+        return self.responses.pop(0)
+
+    def run_shell_command(self, command, timeout=30.0):
+        self.shell_calls.append((command, timeout))
+        return _ok()
+
+
+def _make_test_args(tmp_path, *, loads=(), keep_remote=False):
+    src = tmp_path / "src.il"
+    tst = tmp_path / "src_tests.il"
+    src.write_text("procedure(myDemoAdd(a b) a + b)\n", encoding="utf-8")
+    tst.write_text('vsdevTest("ok" lambda(() vsdevEqual(myDemoAdd(1 2) 3)))\n', encoding="utf-8")
+    dep_paths = []
+    for idx, content in enumerate(loads):
+        dep = tmp_path / ("dep%d.il" % idx)
+        dep.write_text(content, encoding="utf-8")
+        dep_paths.append(dep)
+    return argparse.Namespace(
+        source=src,
+        tests=tst,
+        load=dep_paths,
+        env=None,
+        timeout=30.0,
+        json=True,
+        keep_remote=keep_remote,
+        no_scan=False,
+    )
+
+
+def _run_with_fake_client(args, fake):
+    orig = skilldev._client_from_args
+    skilldev._client_from_args = lambda _args: fake
+    try:
+        return skilldev.run_live_test(args)
+    finally:
+        skilldev._client_from_args = orig
+
+
+def test_run_live_test_pass_flow_uses_no_retry_and_cleans_up(tmp_path):
+    args = _make_test_args(tmp_path)
+    fake = _FakeClient(
+        [_ok(), _ok(), _ok(), _ok(), _ok('(("PASS" "ok" ""))')]
+    )
+    code, report = _run_with_fake_client(args, fake)
+    assert code == skilldev.EXIT_OK
+    assert report["status"] == "passed"
+    assert report["summary"] == {"total": 1, "passed": 1, "failed": 0}
+    assert report["cleanup"] == "removed"
+    assert report["uncertain"] is False
+    assert len(fake.uploads) == 3
+    assert all(retry is False for _, _, retry in fake.skill_calls)
+    assert len(fake.shell_calls) == 1
+    assert fake.shell_calls[0][0].startswith("rm -f ")
+
+
+def test_run_live_test_loads_dependencies_before_source(tmp_path):
+    args = _make_test_args(tmp_path, loads=["procedure(myHelper() 1)\n"])
+    fake = _FakeClient(
+        [_ok(), _ok(), _ok(), _ok(), _ok(), _ok('(("PASS" "ok" ""))')]
+    )
+    code, report = _run_with_fake_client(args, fake)
+    assert code == skilldev.EXIT_OK
+    assert len(report["loads"]) == 1
+    assert len(fake.uploads) == 4
+    remote_order = [remote for _, remote, _ in fake.uploads]
+    assert remote_order[0].endswith("_runtime.il")
+    assert remote_order[1].endswith("_dep0.il")
+    assert remote_order[2].endswith("_source.il")
+    assert remote_order[3].endswith("_tests.il")
+    assert "_dep0.il" in fake.skill_calls[2][0]
+    assert "_source.il" in fake.skill_calls[3][0]
+    assert "_tests.il" in fake.skill_calls[4][0]
+    assert "_dep0.il" in fake.shell_calls[0][0]
+
+
+def test_run_live_test_failure_returns_exit_1_and_cleans_up(tmp_path):
+    args = _make_test_args(tmp_path)
+    fake = _FakeClient(
+        [_ok(), _ok(), _ok(), _ok(), _ok('(("FAIL" "bad" "expected 2, got 1"))')]
+    )
+    code, report = _run_with_fake_client(args, fake)
+    assert code == skilldev.EXIT_FAILED
+    assert report["status"] == "failed"
+    assert report["summary"] == {"total": 1, "passed": 0, "failed": 1}
+    assert report["cleanup"] == "removed"
+    assert len(fake.shell_calls) == 1
+
+
+def test_run_live_test_load_error_returns_exit_2_with_phase(tmp_path):
+    args = _make_test_args(tmp_path)
+    fake = _FakeClient(
+        [_ok(), _ok(), _err(["*Error* syntax error at line 1"])]
+    )
+    code, report = _run_with_fake_client(args, fake)
+    assert code == skilldev.EXIT_ERROR
+    assert report["status"] == "error"
+    assert report["phase"] == "load source"
+    assert report["uncertain"] is False
+    assert report["cleanup"] == "removed"
+    assert len(fake.shell_calls) == 1
+
+
+def test_run_live_test_timeout_marks_uncertain_and_skips_cleanup(tmp_path):
+    args = _make_test_args(tmp_path)
+    fake = _FakeClient(
+        [_ok(), _ok(), _ok(), _ok(), _err(["Request timed out after 30s"])]
+    )
+    code, report = _run_with_fake_client(args, fake)
+    assert code == skilldev.EXIT_ERROR
+    assert report["status"] == "error"
+    assert report["phase"] == "run tests"
+    assert report["uncertain"] is True
+    assert report["cleanup"].startswith("skipped")
+    assert len(report["remote_files"]) == 3
+    assert fake.shell_calls == []
+
+
+def test_run_live_test_keep_remote_skips_cleanup(tmp_path):
+    args = _make_test_args(tmp_path, keep_remote=True)
+    fake = _FakeClient(
+        [_ok(), _ok(), _ok(), _ok(), _ok('(("PASS" "ok" ""))')]
+    )
+    code, report = _run_with_fake_client(args, fake)
+    assert code == skilldev.EXIT_OK
+    assert report["cleanup"] == "kept (--keep-remote)"
+    assert fake.shell_calls == []

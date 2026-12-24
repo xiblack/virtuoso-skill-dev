@@ -83,12 +83,14 @@ silently accept some missing closing parentheses.
 
 ```sh
 python "$SKILL_DIR/scripts/skilldev.py" test source.il source_tests.il --json
+# Multi-file modules: pass one or more --load FILE dependencies before source.il
+python "$SKILL_DIR/scripts/skilldev.py" test source.il source_tests.il --load helper.il --json
 ```
 
-The runner re-runs `check` (unless `--no-scan`), uploads runtime/source/tests
-to unique ASCII `/tmp/vsd_<id>_*.il` paths, resets `vsdevTests`, loads all
-three files, calls `vsdevRun()`, and removes its own temp files (unless
-`--keep-remote` or uncertain).
+The runner re-runs `check` (unless `--no-scan`), uploads runtime, any `--load`
+dependencies, source, and tests to unique ASCII `/tmp/vsd_<id>_*.il` paths,
+resets `vsdevTests`, loads them in order, calls `vsdevRun()`, and removes its
+own temp files (unless `--keep-remote` or uncertain).
 
 - `--timeout` applies **per bridge request** (all tests run in one `vsdevRun()`).
 - Exit codes: `0` all passed; `1` check/test failure; `2` setup, load,
@@ -111,9 +113,11 @@ three files, calls `vsdevRun()`, and removes its own temp files (unless
 | `vsdevTest(name fn)` | Register a zero-argument test thunk/symbol. |
 | `vsdevRun()` | Run tests in registration order; return `("PASS"\|"FAIL" name message)` list. |
 | `vsdevEqual(actual expected)` | Raise unless `equal(actual expected)`. |
+| `vsdevNear(actual expected tol)` | Raise unless numeric `\|actual - expected\| <= tol`. |
 | `vsdevTrue(value)` | Raise when `value` is `nil` (`0` and `""` are truthy in SKILL). |
 | `vsdevFail(message)` | Unconditional failure with `message`. |
-| `vsdevError(fn)` | Pass only if calling zero-arg `fn` raises a SKILL error. |
+| `vsdevError(fn)` | Pass only if calling zero-arg `fn` raises a SKILL error (a normal `nil` return fails). |
+| `vsdevErrorMatch(fn pattern)` | Pass only if `fn` raises a SKILL error matching regex `pattern`. |
 
 ## Packaging reusable SKILL helpers
 
