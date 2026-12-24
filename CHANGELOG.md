@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 - 2026-12-24
 
 - Thank the `virtuoso-bridge-lite` maintainers and contributors in the README.
 - Make SKILL function/keyword names Finder-first: query the local IC 6.1.7

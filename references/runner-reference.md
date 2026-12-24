@@ -74,7 +74,7 @@ A successful live report looks like this (paths shortened):
 {
   "schema_version": 1,
   "tool": "virtuoso-skill-dev",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "run_id": "5822e8f3d918",
   "status": "passed",
   "source": "examples/clamp/clamp.il",

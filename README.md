@@ -327,7 +327,7 @@ executed in Virtuoso.
 Typical human output:
 
 ```text
-Virtuoso SKILL Forge 0.1.0  run 5822e8f3d918
+Virtuoso SKILL Forge 0.2.0  run 5822e8f3d918
   source: examples/clamp/clamp.il
   tests : examples/clamp/clamp_tests.il
   PASS  clamp keeps an in-range value
