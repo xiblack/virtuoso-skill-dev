@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""Search a local copy of the Cadence SKILL API Finder database.
+"""Search the encrypted/local Cadence SKILL API Finder database.
 
-The skill can carry a local snapshot under ../api-finder/ (a tree of
-<category>/*.fnd files copied from the target installation's
-doc/finder/SKILL). Lookups normally use that snapshot, not the live CIW or
-network. If the snapshot is missing, pass --finder-dir with an installed
-doc/finder/SKILL directory or consult the CIW's Tools > Finder.
+The skill does not ship API Finder data. After install, populate a local
+encrypted snapshot from an uploaded doc/finder/SKILL tree or a Docker VM with
+`scripts/api_finder_store.py install`. Lookups use ../api-finder/ and decrypt
+in memory; the plaintext is not extracted by default. A directory of
+<category>/*.fnd files also works for local development. If no snapshot is
+installed yet, run the install helper, pass --finder-dir, or consult the
+CIW's Tools > Finder.
 
 Usage:
     python scripts/api_lookup.py schCheck
@@ -24,6 +26,11 @@ import re
 import sys
 from pathlib import Path
 from typing import Any, Dict, Iterable, Iterator, List, Optional, Tuple
+
+_SCRIPT_DIR = Path(__file__).resolve().parent
+if str(_SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(_SCRIPT_DIR))
+import api_finder_store  # noqa: E402  (sibling script)
 
 SKILL_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_FINDER_DIR = SKILL_ROOT / "api-finder"
@@ -118,10 +125,57 @@ def finder_files(root: Path) -> List[Path]:
     return sorted(root.rglob("*.fnd")) if root.is_dir() else []
 
 
+def encrypted_files(root: Path) -> List[Path]:
+    root = root.expanduser()
+    if root.is_file() and root.suffix == ".enc":
+        return [root]
+    return sorted(root.rglob("*.enc")) if root.is_dir() else []
+
+
+def _add_entries(
+    entries: List[Dict[str, Any]], text: str, file_ref: str, category: str
+) -> None:
+    for group in _iter_top_groups(text):
+        strings = _strings_in_group(group)
+        if not strings:
+            continue
+        names = [name.strip() for name in strings[0].split(",") if name.strip()]
+        if not names:
+            continue
+        entries.append(
+            {
+                "names": names,
+                "syntax": strings[1] if len(strings) > 1 else "",
+                "description": " ".join(strings[2:]) if len(strings) > 2 else "",
+                "category": category,
+                "file": file_ref,
+            }
+        )
+
+
 def load_entries(root: Path) -> List[Dict[str, Any]]:
-    """Parse all .fnd files below ROOT into Finder entries."""
+    """Parse Finder entries from encrypted snapshots or plaintext .fnd files.
+
+    If ROOT contains any .enc snapshot, those are used (the encrypted snapshot
+    is canonical and the plaintext tree is only a development fallback).
+    """
     entries: List[Dict[str, Any]] = []
     root = root.expanduser()
+    for snapshot in encrypted_files(root):
+        for name, data in api_finder_store.snapshot_files(snapshot).items():
+            file_ref = name.replace("\\", "/")
+            category = str(Path(file_ref).parent)
+            if category == ".":
+                category = ""
+            _add_entries(
+                entries,
+                data.decode("utf-8", errors="replace"),
+                file_ref,
+                category,
+            )
+    if entries:
+        return entries
+
     for path in finder_files(root):
         try:
             text = path.read_text(encoding="utf-8", errors="replace")
@@ -239,14 +293,14 @@ def _render(entries: List[Dict[str, Any]], query: str, root: Path, as_json: bool
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Search the bundled/local SKILL API Finder .fnd snapshot."
+        description="Search the encrypted (or plaintext dev) SKILL API Finder snapshot."
     )
     parser.add_argument("query", help="function name or search text")
     parser.add_argument(
         "--finder-dir",
         type=Path,
         default=DEFAULT_FINDER_DIR,
-        help="directory containing <category>/*.fnd (default: skill/api-finder)",
+        help="directory or .enc snapshot (default: skill/api-finder)",
     )
     parser.add_argument("--prefix", action="store_true", help="prefix search on names")
     parser.add_argument("--regex", action="store_true", help="regular expression search on names")
@@ -267,16 +321,22 @@ def main(argv: Optional[List[str]] = None) -> int:
         return 2
     root = Path(args.finder_dir).expanduser()
     files = finder_files(root)
-    if not files:
+    snapshots = encrypted_files(root)
+    if not files and not snapshots:
         print(
-            "No .fnd files found at %s. Copy the target installation's "
-            "doc/finder/SKILL tree to the skill's api-finder/ directory, pass "
-            "--finder-dir, or look it up in the live CIW's Tools > Finder."
+            "No API Finder snapshot installed at %s. Run "
+            "scripts/api_finder_store.py install --from-docker (or "
+            "--from-dir <uploaded doc/finder/SKILL>), pass --finder-dir, or "
+            "look it up in the live CIW's Tools > Finder."
             % root,
             file=sys.stderr,
         )
         return 2
-    entries = load_entries(root)
+    try:
+        entries = load_entries(root)
+    except (OSError, ValueError) as exc:
+        print("API Finder snapshot error: %s" % exc, file=sys.stderr)
+        return 2
     matches, _exact = search_entries(
         entries,
         args.query,

@@ -25,12 +25,12 @@ Python runner，复用你已经配置好的 bridge 连接；不需要 MCP server
 | 真实 Virtuoso 测试 | `scripts/skilldev.py test SOURCE TESTS` | 通过 `virtuoso-bridge-lite` 上传 runtime、源码和测试到目标 CIW，加载后逐个运行 `vsdevTest` 并返回 PASS/FAIL。 |
 | 结构化报告与退出码 | `--json` | 输出 `status`、`run_id`、`summary`、`results`、`error`、`uncertain`、`cleanup` 等；退出码 `0/1/2` 区分通过、失败和无结论错误。 |
 | 技能自查询 | `scripts/skill_help.py --list`、`<name>`、`--search <text>` | 离线查询本 skill 的 CLI、harness 函数、签名、功能、示例、注意事项与文档位置；搜索 `SKILL.md`、`README.md`、`references/`。 |
-| SKILL API 查询 | `scripts/api_lookup.py <name>` | 查询本地 IC 6.1.7 SKILL API Finder 快照中的函数语法和说明；支持 `--prefix`、`--regex`、`--description`、`--json`；缺失或版本不同时再查 CIW Finder。 |
+| SKILL API 查询 | `scripts/api_lookup.py <name>` | 查询本地安装的 IC 6.1.7 API Finder 加密快照中的函数语法和说明；公开包**不带 Finder 数据**，首次使用需自行上传或从虚拟机安装；缺失或版本不同时再查 CIW Finder。 |
 | 测试 harness | `vsdevTest` / `vsdevRun` / `vsdevEqual` 等 | 在 Virtuoso 内注册、执行、断言并生成逐测试记录。 |
 | 通用 SKILL 规范 | 本文“通用 SKILL 操作流程” / `references/universal-sop.md` | 范围授权、只读盘点、默认参数、写前校验、check-before-save、读回验证、回滚、超时不确定态、证据交付。 |
 | 可调用函数库封装规范 | `references/api-packaging.md` | 加载只定义函数；显式形参和 `@optional` 默认值；参数校验；结构化返回；文件头与 README 模板。 |
-| 任意 Agent 安装 | `scripts/install-for-agent.sh <skills-dir>` | 按 Agent Skills 目录规范复制技能；不覆盖已有安装；源目录有本地 `api-finder/` 时一并复制。 |
-| 示例与测试 | `examples/`、`tests/` | 自带 clamp（6 个 live 测试）与只读 db-read（2 个 live 测试）示例，以及 18 个离线测试。 |
+| 任意 Agent 安装 | `scripts/install-for-agent.sh <skills-dir>` | 按 Agent Skills 目录规范复制技能；不覆盖已有安装；不包含 API Finder 数据。 |
+| 示例与测试 | `examples/`、`tests/` | 自带 clamp（6 个 live 测试）与只读 db-read（2 个 live 测试）示例，以及 20 个离线测试。 |
 
 ## 简易操作说明
 
@@ -49,12 +49,27 @@ Python runner，复用你已经配置好的 bridge 连接；不需要 MCP server
    "$PYTHON" "$SKILL_DIR/scripts/skill_help.py" --list
    "$PYTHON" "$SKILL_DIR/scripts/skill_help.py" vsdevTest
    ```
-4. **写 Cadence 调用前查本地 API Finder**：
-   ```sh
-   "$PYTHON" "$SKILL_DIR/scripts/api_lookup.py" schCheck
-   ```
-   查不到、目标版本不同或需要更完整语义时，再打开目标 CIW 的 SKILL API
-   Finder（IC 6.1.7：`Tools → Finder`，命令行 `cdsFinder`）或已安装文档。
+4. **安装 API Finder（可选；公开包不带数据）**：
+   - 自行上传（目录或 `.enc` 快照）：
+     ```sh
+     "$PYTHON" "$SKILL_DIR/scripts/api_finder_store.py" install \
+       --from-dir /path/to/uploaded/doc/finder/SKILL
+     ```
+   - 从 Docker/虚拟机寻找并安装：
+     ```sh
+     "$PYTHON" "$SKILL_DIR/scripts/api_finder_store.py" discover
+     "$PYTHON" "$SKILL_DIR/scripts/api_finder_store.py" install --from-docker
+     ```
+     多个候选时会列出 `容器:路径`；用 `--from-docker <容器> --container-path
+     <路径>` 指定。安装结果写入本机 skill 的 `api-finder/`（已被 `.gitignore`
+     忽略），不会修改公开仓库。
+   - 安装后查询：
+     ```sh
+     "$PYTHON" "$SKILL_DIR/scripts/api_lookup.py" schCheck
+     ```
+   - 尚未安装、目标版本不同或查不到时，回退目标 CIW 的 SKILL API Finder
+     （IC 6.1.7：`Tools → Finder`，命令行 `cdsFinder`）或已安装文档、`skill-find` /
+     `skill-info` / `doc-search`。
 5. **源码与测试分文件**：`source.il` 只定义函数，`source_tests.il` 使用
    `vsdevTest(name fn)` 注册测试；不要放进顶层副作用或 GUI 表单。
 6. **先静态检查**：
@@ -88,9 +103,10 @@ Python runner，复用你已经配置好的 bridge 连接；不需要 MCP server
    时，先询问或保持只读。
 2. **确认实际目标和版本。** 检查 live 连接，记录 Virtuoso 版本、bridge/profile
    和 library/cell/view；确认所选 CIW 属于预期的进程。每次调用 API 时，如果
-   本地 `api-finder/` 快照匹配目标版本，**优先使用该快照**并通过
-   `scripts/api_lookup.py` 查询（工作区的 IC 6.1.7 快照只作本地缓存）。快照
-   缺失、版本不同或查不到名字时，查询目标 CIW 的 SKILL API Finder（IC 6.1.7：
+   已用 `scripts/api_finder_store.py install` 安装了本地 API Finder 快照且匹配
+   目标版本，**优先使用该快照**并通过 `scripts/api_lookup.py` 在内存中解密
+   查询（公开仓库不携带 Finder 数据或 `.fnd`）。尚未安装、版本不同或查不到
+   名字时，查询目标 CIW 的 SKILL API Finder（IC 6.1.7：
    `Tools → Finder`；`cdsFinder`）。复制其确切拼写和语法，再用已安装文档或
    live 测试确认。查询流程以及函数和关键字的区别见
    [api-finder-first.md](references/api-finder-first.md)。实际安装文档和版本
@@ -145,9 +161,10 @@ Python runner，复用你已经配置好的 bridge 连接；不需要 MCP server
    条件。决定交付物是测试、可复用库，还是两者。
 2. **确认环境。** 检查 `virtuoso-bridge status`，确认连接的 Virtuoso 版本和
    文档可用性。不要擅自重新配置共享主机，或启动/停止它的 daemon。
-3. **先从本地 API Finder 快照验证 API。** 目标版本匹配时，对 `api-finder/`
-   使用 `scripts/api_lookup.py`；否则使用目标 CIW 的 SKILL API Finder。复制
-   确切名称、参数顺序和返回值。Finder 不可用时用已安装文档或最小 live 探测；
+3. **先验证 API。** 已安装匹配的本地快照时，用 `scripts/api_lookup.py`；
+   否则先用 `scripts/api_finder_store.py install --from-docker` 或 `--from-dir`
+   安装，或直接使用目标 CIW 的 SKILL API Finder。复制确切名称、参数顺序和
+   返回值。Finder 不可用时用已安装文档或最小 live 探测；
    语法关键字（`procedure`、`let`、`when`、`@optional`）要在 SKILL Language
    参考或 live 编译中检查，不能只看函数索引。记录实际验证了什么；示例中没有
    不等于 API 不存在。文档可解析时，自动化可用 `skill-find` / `skill-info` /
@@ -205,12 +222,16 @@ Python runner，复用你已经配置好的 bridge 连接；不需要 MCP server
 |---|---|
 | [`SKILL.md`](SKILL.md) | Agent 入口：工作流、安全规则、何时阅读哪个参考。 |
 | [`scripts/skilldev.py`](scripts/skilldev.py) | 离线检查器和 live 测试 runner（CLI）。 |
-| [`scripts/api_lookup.py`](scripts/api_lookup.py) | 查询本地 SKILL API Finder 快照（`api-finder/`）或任意 `--finder-dir` `.fnd` 树。 |
+| [`scripts/api_lookup.py`](scripts/api_lookup.py) | 在内存中解密并查询本机已安装的 SKILL API Finder 快照（`api-finder/`），或任意 `--finder-dir` `.fnd` 树。 |
 | [`scripts/skill_help.py`](scripts/skill_help.py) | 离线查询本 skill 的 CLI、harness 函数、helper 和 Markdown 使用文档。 |
+| [`scripts/api_finder_store.py`](scripts/api_finder_store.py) | `discover` / `install`（上传目录或 Docker VM）、重新加密、导出供本地维护。 |
 | [`scripts/skilldev_runtime.il`](scripts/skilldev_runtime.il) | 在 Virtuoso 内加载的小型经典-SKILL harness。 |
 | [`references/`](references/) | 语言注意事项、测试模式、runner 协议、live 证据。 |
 | [`examples/clamp`](examples/clamp) | 纯 SKILL 示例，6 个 live 测试通过。 |
 | [`examples/db-read`](examples/db-read) | 只读数据库示例，成功/错误路径均会清理。 |
+
+公开仓库**不含 `api-finder/` 目录或任何 Finder 数据**；该目录由安装后的
+`api_finder_store.py install` 在本机创建，并被 `.gitignore` 忽略。
 
 ## 环境要求
 
@@ -275,9 +296,8 @@ sh scripts/install-for-agent.sh "<skills-dir>"
 ```
 
 安装脚本拒绝覆盖已有目标，会复制 `SKILL.md`、`README.md`、`LICENSE`、
-`scripts/`、`references/`、`examples/` 和 `tests/`；如果源目录存在本地
-`api-finder/` 快照，也会复制（该快照不在公开仓库中）。它不依赖 Node、MCP
-或某个特定 agent。
+`scripts/`、`references/`、`examples/`、`tests/`；它不携带 API Finder 数据。
+它不依赖 Node、MCP 或某个特定 agent。
 
 在下面的命令中把 `SKILL_DIR` 设置为安装后的目录：
 
@@ -303,12 +323,46 @@ runner 有意不绑定某个虚拟环境。用能够 `import virtuoso_bridge` �
 `skill_help.py` 完全离线，搜索 `SKILL.md`、`README.md` 和 `references/*.md`；
 已知名称还会返回签名、简短功能、示例、注意事项和应阅读的文档。对于
 **Cadence SKILL API** 的名称和语法（例如 `schCheck` 或
-`dbOpenCellViewByType`），改用本地 `api-finder/` 快照和
-`scripts/api_lookup.py`：
+`dbOpenCellViewByType`），本 skill 的公开包**不携带 API Finder 数据**，需要
+先在本机安装 Finder 快照。两种来源任选其一：
+
+**方式 A：自行上传 Finder 文件**（目录或已有 `.enc` 快照）：
+
+```sh
+"$PYTHON" "$SKILL_DIR/scripts/api_finder_store.py" install \
+  --from-dir /path/to/uploaded/doc/finder/SKILL
+```
+
+**方式 B：从 Docker 或虚拟机寻找**：
+
+```sh
+"$PYTHON" "$SKILL_DIR/scripts/api_finder_store.py" discover
+"$PYTHON" "$SKILL_DIR/scripts/api_finder_store.py" install --from-docker
+```
+
+如果 `discover` 列出多个候选，按输出用
+`install --from-docker <container> --container-path <path>` 指定。安装结果在
+本机 skill 的 `api-finder/` 中（`.gitignore` 已忽略）；`install` 会生成
+`manifest.json`，其 `source` 记录来源。
+
+安装后查询：
 
 ```sh
 "$PYTHON" "$SKILL_DIR/scripts/api_lookup.py" schCheck
 ```
+
+`api_lookup.py` 在内存中解密本地快照，不会写出明文。默认密钥在公开的
+`scripts/api_finder_store.py` 中，所以加密只用于防止直接浏览/搜索，**不是
+访问控制**。尚未安装、目标版本不同或查不到时，回退到目标 CIW 的 SKILL API
+Finder 或已安装文档。查看/重新加密/导出本地快照：
+
+```sh
+"$PYTHON" "$SKILL_DIR/scripts/api_finder_store.py" info
+"$PYTHON" "$SKILL_DIR/scripts/api_finder_store.py" encrypt /path/to/doc/finder/SKILL --force
+"$PYTHON" "$SKILL_DIR/scripts/api_finder_store.py" decrypt /tmp/vsd-api-finder-export
+```
+
+`decrypt` 导出的明文只用于本地维护，不要提交。
 
 ## 快速开始
 
@@ -331,7 +385,7 @@ runner 有意不绑定某个虚拟环境。用能够 `import virtuoso_bridge` �
 典型的人类可读输出：
 
 ```text
-Virtuoso SKILL Forge 0.2.0  run 5822e8f3d918
+Virtuoso SKILL Forge 0.3.1  run 5822e8f3d918
   source: examples/clamp/clamp.il
   tests : examples/clamp/clamp_tests.il
   PASS  clamp keeps an in-range value

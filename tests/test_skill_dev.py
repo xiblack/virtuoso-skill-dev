@@ -30,6 +30,9 @@ def _load_module(name: str, path: Path):
 
 skilldev = _load_module("vb_test_skill_dev", SCRIPT)
 api_lookup = _load_module("vb_test_api_lookup", SKILL_DIR / "scripts" / "api_lookup.py")
+api_finder_store = _load_module(
+    "vb_test_api_finder_store", SKILL_DIR / "scripts" / "api_finder_store.py"
+)
 skill_help = _load_module("vb_test_skill_help", SKILL_DIR / "scripts" / "skill_help.py")
 API_LOOKUP = SKILL_DIR / "scripts" / "api_lookup.py"
 
@@ -159,6 +162,9 @@ def test_skill_frontmatter_and_required_resources_exist():
         "README.md",
         "LICENSE",
         "scripts/skilldev.py",
+        "scripts/skill_help.py",
+        "scripts/api_lookup.py",
+        "scripts/api_finder_store.py",
         "scripts/skilldev_runtime.il",
         "references/testing-patterns.md",
         "references/language-notes.md",
@@ -277,3 +283,51 @@ def test_skill_help_cli_json_returns_function_details():
     payload = json.loads(result.stdout)
     assert payload["name"] == "check"
     assert payload["kind"] == "CLI"
+
+
+def test_api_finder_encrypted_roundtrip_and_tamper(tmp_path):
+    source = tmp_path / "finder"
+    (source / "Demo").mkdir(parents=True)
+    (source / "Demo" / "demo.fnd").write_text(
+        '("myApi"\n"myApi( x ) => t"\n"Returns t.")\n', encoding="utf-8"
+    )
+    snapshot = tmp_path / "demo.enc"
+    info = api_finder_store.encrypt_snapshot(source, snapshot)
+    assert snapshot.read_bytes().startswith(api_finder_store.MAGIC)
+    assert info["header"]["file_count"] == 1
+    files = api_finder_store.snapshot_files(snapshot)
+    assert list(files) == ["Demo/demo.fnd"]
+    assert api_lookup.load_entries(snapshot)[0]["names"] == ["myApi"]
+
+    exported = tmp_path / "exported"
+    written = api_finder_store.decrypt_snapshot(snapshot, exported)
+    assert len(written) == 1
+    assert written[0].read_text(encoding="utf-8").startswith('("myApi"')
+
+    damaged = tmp_path / "damaged.enc"
+    data = bytearray(snapshot.read_bytes())
+    data[-1] ^= 1
+    damaged.write_bytes(data)
+    with pytest.raises(ValueError, match="authentication failed"):
+        api_finder_store.snapshot_files(damaged)
+
+
+def test_api_finder_install_from_uploaded_directory(tmp_path):
+    source = tmp_path / "opt" / "IC617" / "doc" / "finder" / "SKILL"
+    (source / "Core_SKILL").mkdir(parents=True)
+    (source / "Core_SKILL" / "demo.fnd").write_text(
+        '("myApi"\n"myApi( x ) => t"\n"Returns t.")\n', encoding="utf-8"
+    )
+    found = api_finder_store._walk_local_finder_trees(tmp_path)
+    assert source in found
+
+    output = tmp_path / "local-skill" / "api-finder" / "IC617.enc"
+    info = api_finder_store.install_snapshot(source, output)
+    assert info["header"]["file_count"] == 1
+    manifest = api_finder_store.write_manifest(output, info["header"])
+    payload = json.loads(manifest.read_text(encoding="utf-8"))
+    assert payload["entry_count"] == 1
+    assert payload["local_only"] is True
+    assert api_lookup.load_entries(output)[0]["names"] == ["myApi"]
+    with pytest.raises(FileExistsError):
+        api_finder_store.install_snapshot(source, output)

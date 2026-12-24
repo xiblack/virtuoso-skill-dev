@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.3.1 - 2026-12-24
+
+- The public package ships **no API Finder data** and no `api-finder/` files.
+  Users supply a local Finder tree after install.
+- Add `api_finder_store.py discover` (local install prefixes / Docker VMs) and
+  `install --from-dir` / `install --from-docker`, with optional `--force`.
+  Installed snapshots are encrypted, written under the gitignored local
+  `api-finder/` directory and include a manifest.
+- `api_lookup.py` reads an installed local snapshot in memory; when none is
+  installed it tells the user how to install one instead of guessing.
+- Local snapshot encryption and local-only export remain available; the
+  embedded default key is obfuscation, not access control.
+- Offline tests (20) cover upload installation, encryption/tamper detection,
+  API lookup and skill_help.
+
 ## 0.2.0 - 2026-12-24
 
 - Thank the `virtuoso-bridge-lite` maintainers and contributors in the README.

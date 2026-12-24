@@ -58,7 +58,21 @@ FUNCTIONS: Dict[str, Dict[str, Any]] = {
             "python scripts/api_lookup.py dbOpen --prefix --limit 20",
             "python scripts/api_lookup.py '^sch.*Label$' --regex",
         ],
-        "notes": "Local snapshot is IC 6.1.7 only and excluded from the public repo (Cadence docs). Use the CIW Finder/installed docs for other releases or misses. Syntax keywords such as @optional are not functions.",
+        "notes": "The public package ships no Finder data. Install a local snapshot with api_finder_store.py (--from-dir or --from-docker) first. It is IC 6.1.7 only and decrypted in memory; use the CIW Finder/installed docs for other releases or misses. Syntax keywords such as @optional are not functions.",
+        "docs": "references/api-finder-first.md",
+    },
+    "api_finder_store": {
+        "kind": "helper",
+        "signature": "scripts/api_finder_store.py {discover | install --from-dir PATH | install --from-docker [CONTAINER] | info | encrypt SOURCE | decrypt DEST}",
+        "summary": "Discover, install, inspect, re-encrypt or locally export the encrypted IC 6.1.7 SKILL API Finder snapshot. Public packages ship no Finder data; a user-uploaded tree or a Docker VM is the source.",
+        "examples": [
+            "python scripts/api_finder_store.py discover",
+            "python scripts/api_finder_store.py install --from-docker",
+            "python scripts/api_finder_store.py install --from-dir /path/to/doc/finder/SKILL",
+            "python scripts/api_finder_store.py info",
+            "python scripts/api_finder_store.py decrypt /tmp/vsd-api-finder-export",
+        ],
+        "notes": "The generated api-finder/ directory is local-only and gitignored. The default key is embedded in public source: encryption hides raw docs from casual browsing, not access control. Exported .fnd files are local maintenance only; do not commit them.",
         "docs": "references/api-finder-first.md",
     },
     "install-for-agent": {

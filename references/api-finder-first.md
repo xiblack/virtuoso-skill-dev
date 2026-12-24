@@ -1,42 +1,69 @@
-# API Finder data first: use the bundled SKILL API snapshot
+# API Finder data first: install and use a local encrypted snapshot
 
 When writing SKILL for an installed Virtuoso, **look up the function or
 keyword in the target release's SKILL API Finder data first**. For the tested
-IC 6.1.7 environment, a local copy can hold a snapshot in `api-finder/`
-(the workspace copy does) and there is a lookup helper,
-[`scripts/api_lookup.py`](../scripts/api_lookup.py); use the local snapshot
-first instead of reopening the CIW Finder for every call. Use the exact
+IC 6.1.7 environment, a locally installed encrypted snapshot in `api-finder/`
+can be queried with [`scripts/api_lookup.py`](../scripts/api_lookup.py) instead
+of reopening the CIW Finder for every call. Use the exact
 spelling, case, argument order, optional/keyword arguments and return shape in
 the Finder data. Do not write public API calls from memory, from a blog, or
 from another Cadence release.
 
-The local snapshot is intentionally **local-only** (gitignored / excluded from
-the public repository) because it is Cadence product documentation. The
-generic lookup helper, this reference, and `api-finder/README.md` describe how
-to source it locally. If the target is not IC 6.1.7, the snapshot is missing,
-or a name is not found, fall back to that installation's live Finder or
-installed docs. The snapshot does not override a different target release.
+**The public package ships no API Finder data** (no `.fnd`, encrypted container
+or manifest). After installation the user supplies it: install from an uploaded
+`doc/finder/SKILL` directory, or from a local installation/Docker VM discovered
+by the helper. The resulting local snapshot is encrypted and read in memory.
+The default encryption key is embedded in the public
+`scripts/api_finder_store.py`, so the file hides raw documentation from direct
+browsing but is **not access control**. If the target is not IC 6.1.7, the
+snapshot is not installed, or a name is missing, fall back to the target
+installation's live Finder or installed docs. The snapshot never overrides a
+different target release.
 
-## Preferred source: the local snapshot
+## Install the local snapshot
+
+Run these from the installed skill directory; `api-finder/` is created locally
+and is ignored by git.
 
 ```sh
-# default: <skill>/api-finder (a copy of <install>/doc/finder/SKILL/...)
+# A) user uploads a doc/finder/SKILL tree (or an existing .enc snapshot)
+python scripts/api_finder_store.py install \
+  --from-dir /path/to/uploaded/doc/finder/SKILL
+
+# B) discover on the host / in a Docker VM, then install
+python scripts/api_finder_store.py discover
+python scripts/api_finder_store.py install --from-docker
+
+# If discover lists multiple candidates, name one explicitly:
+python scripts/api_finder_store.py install --from-docker virtuoso_ai \
+  --container-path /opt/cadence/IC617/doc/finder/SKILL
+```
+
+`install --from-dir` accepts a `doc/finder/SKILL` directory or a previously
+generated `.enc` file. `discover` searches common install prefixes locally and
+safe paths inside Docker containers. `install --from-docker` prefers the IC617
+tree if that is the only matching candidate.
+
+The local snapshot contains 34 `.fnd` files, 8,169 entries and 8,019 distinct
+names after splitting comma-separated aliases. `api-finder/manifest.json`
+records the source, counts and ciphertext checksum. To refresh it, run
+`install` again with `--force`. Use `scripts/api_finder_store.py decrypt <dir>`
+only for local maintenance and never commit the exported `.fnd` files. If the
+snapshot is not installed yet, the workflow must fall back to the Finder below.
+
+## Preferred source after installation
+
+```sh
+# default: locally installed <skill>/api-finder/*.enc (decrypted in memory)
 python scripts/api_lookup.py schCheck
 python scripts/api_lookup.py dbOpen --prefix --limit 20
 python scripts/api_lookup.py '^sch.*Label$' --regex
 python scripts/api_lookup.py 'phase margin' --description
 python scripts/api_lookup.py schCheck --json
 
-# another copied or installed Finder tree
+# another encrypted snapshot file or a plaintext installed Finder tree
 python scripts/api_lookup.py schCheck --finder-dir /path/to/doc/finder/SKILL
 ```
-
-The snapshot was copied from `virtuoso_ai:/opt/cadence/IC617/doc/finder/SKILL`:
-34 `.fnd` files, 8,169 entries, 8,019 distinct names after splitting
-comma-separated aliases. `api-finder/manifest.json` records the source and
-counts. Refresh it only from a trusted local installation (or rerun the copy
-when the target release changes); lookups for an API not present there fall
-back to the CIW Finder below.
 
 ## Where the Finder is
 
@@ -112,7 +139,7 @@ the tests and evidence.
 
 ## Rule of thumb
 
-**Bundled local Finder snapshot first (same target release) → exact name,
+**Locally installed Finder snapshot first (same target release) → exact name,
 syntax and return from that data → syntax keywords from the installed
 Language reference or live compile → live test to prove the behavior.**
 Refresh or fall back to the live CIW Finder when the release differs or the

@@ -12,8 +12,10 @@ rationale and examples are in [the skill README](../README.md).
       acceptance criteria are explicit. Ask when a mutation's scope is missing.
 - [ ] **Target:** connection, CIW, Virtuoso release and bridge profile are
       confirmed; never guess from an old run.
-- [ ] **API Finder first:** prefer the bundled/local SKILL API Finder snapshot
-      (`api-finder/` + `scripts/api_lookup.py`) when it matches the target
+- [ ] **API Finder first:** if the user has installed a local SKILL API Finder
+      snapshot (public packages ship no Finder; install with
+      `scripts/api_finder_store.py install --from-dir` or `--from-docker`),
+      prefer it through `scripts/api_lookup.py` when it matches the target
       release. Otherwise use the target CIW's Finder or installed `.fnd`
       data. Fall back to installed docs or a minimal live probe; syntax
       keywords are checked in the Language reference/live compile. Record

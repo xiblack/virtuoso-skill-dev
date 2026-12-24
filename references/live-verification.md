@@ -10,7 +10,7 @@ Environment on the test host (macOS, Docker container `virtuoso_ai`):
 | Bridge | `Virtuoso Bridge v1.0.0`, daemon on `localhost:65432`, authentication on |
 | Python runner | `.venv/bin/python` 3.13.3 |
 | virtuoso-bridge-lite checkout | `6e4552e` (plus this workspace's local wiki/Docker patches) |
-| Skill under test | `skills/virtuoso-skill-dev`, version 0.1.0 (live harness code unchanged in 0.2.0; helper scripts and docs added) |
+| Skill under test | `skills/virtuoso-skill-dev`, version 0.1.0 (live harness code unchanged since 0.1.0; helper scripts and docs added) |
 
 The bridge was connected to a running Virtuoso process before these commands.
 No simulation, schematic, symbol, layout, or PDK operation was part of this

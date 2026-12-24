@@ -30,7 +30,7 @@ import uuid
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
-VERSION = "0.2.0"
+VERSION = "0.3.1"
 SCHEMA_VERSION = 1
 RUNTIME_PATH = Path(__file__).resolve().with_name("skilldev_runtime.il")
 
