@@ -269,7 +269,9 @@ sh scripts/install-for-agent.sh "<skills-dir>"
 
 The installer refuses to overwrite an existing destination and copies
 `SKILL.md`, `README.md`, `LICENSE`, `scripts/`, `references/`, `examples/` and
-`tests/`. It does not depend on Node, MCP, or a specific agent.
+`tests/`; it also copies a local `api-finder/` snapshot when present (that
+snapshot is not part of the public repo). It does not depend on Node, MCP, or
+a specific agent.
 
 Set `SKILL_DIR` to the installed directory in the commands below:
 
