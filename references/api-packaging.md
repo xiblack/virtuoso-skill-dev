@@ -5,10 +5,12 @@ file. The rule of thumb: **the file should read like an API document with a
 small implementation underneath it**. Loading it defines procedures; calling
 a procedure does the work.
 
-Before writing any Cadence API call or keyword, check the target CIW's SKILL
-API Finder first and use its exact spelling and syntax (see
-[api-finder-first.md](api-finder-first.md)). Record in the header comments
-which source was used when a syntax keyword is not in the function Finder.
+Before writing any Cadence API call or keyword, prefer the local SKILL API
+Finder snapshot (`api-finder/` with `scripts/api_lookup.py`, when the target
+release matches) and use its exact spelling and syntax; otherwise check the
+target CIW's SKILL API Finder. See [api-finder-first.md](api-finder-first.md).
+Record in the header comments which source was used when a syntax keyword is
+not in the function Finder.
 
 ## 1. Header block: the operating manual
 

@@ -12,10 +12,12 @@ rationale and examples are in [the skill README](../README.md).
       acceptance criteria are explicit. Ask when a mutation's scope is missing.
 - [ ] **Target:** connection, CIW, Virtuoso release and bridge profile are
       confirmed; never guess from an old run.
-- [ ] **API Finder first:** function/spelling/syntax come from the target CIW's
-      SKILL API Finder (or its installed `.fnd` data when scripted). Fall back
-      to installed docs or a minimal live probe; syntax keywords are checked
-      in the Language reference/live compile. Record which source was used.
+- [ ] **API Finder first:** prefer the bundled/local SKILL API Finder snapshot
+      (`api-finder/` + `scripts/api_lookup.py`) when it matches the target
+      release. Otherwise use the target CIW's Finder or installed `.fnd`
+      data. Fall back to installed docs or a minimal live probe; syntax
+      keywords are checked in the Language reference/live compile. Record
+      which source was used.
 - [ ] **Read-only inventory:** names, counts, types, connectivity, pins/ports
       and current state are captured before any write.
 - [ ] **Isolation:** mutation runs in a scratch/private CIW where possible;
@@ -57,7 +59,9 @@ rationale and examples are in [the skill README](../README.md).
 
 1. Define scope, non-goals and pass/fail criteria.
 2. Confirm bridge status, target CIW and Virtuoso release.
-3. Verify APIs in the target CIW's SKILL API Finder first; when unavailable,
+3. Verify APIs from the local API Finder snapshot first
+   (`scripts/api_lookup.py`); if the release differs, the snapshot is absent,
+   or the name is not found, use the target CIW's Finder. When unavailable,
    use installed docs or a minimal probe and record the fallback. Use exact
    Finder syntax and check keywords separately.
 4. Design public entrypoints/formals/defaults, validation, report fields,

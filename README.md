@@ -36,12 +36,15 @@ shipping the bundled examples. The agent-facing checklist is in
 2. **Confirm the actual target and version.** Check the live connection and
    record the Virtuoso release, bridge/profile, and library/cell/view. Confirm
    that the selected CIW belongs to the intended process. For every API call,
-   **query the target CIW's SKILL API Finder first** (on IC 6.1.7: CIW
-   `Tools → Finder`; command-line `cdsFinder`), copy its exact spelling and
-   syntax, then confirm with the installed docs or a live test. Read
-   [api-finder-first.md](references/api-finder-first.md) for the lookup
-   workflow and the function-versus-keyword rule. Installed docs and the actual
-   release override memory of a signature.
+   **prefer the local SKILL API Finder snapshot** in `api-finder/` through
+   `scripts/api_lookup.py` when it matches the target release (the workspace
+   IC 6.1.7 snapshot is local-only). If it is missing, the release differs, or
+   the name is absent, query the target CIW's SKILL API Finder (IC 6.1.7:
+   `Tools → Finder`; `cdsFinder`). Copy its exact spelling and syntax, then
+   confirm with the installed docs or a live test. Read
+   [api-finder-first.md](references/api-finder-first.md) for lookup workflow
+   and the function-versus-keyword rule. Installed docs and the actual release
+   override memory of a signature.
 3. **Read-only first, then write.** Inventory names, types, counts, owners and
    current state with non-mutating queries. Build the input map and check
    collisions/omissions against that inventory before any edit. Never assume
@@ -111,15 +114,17 @@ shipping the bundled examples. The agent-facing checklist is in
 2. **Confirm environment.** Check `virtuoso-bridge status`; confirm the docked
    Virtuoso release and docs availability. Never silently reconfigure a shared
    host or start/stop its daemon.
-3. **Verify APIs in the Finder first.** Look up each function in the target
-   CIW's SKILL API Finder and copy the exact name, argument order and returns.
-   Use the installed documentation or a minimal live probe when the Finder is
-   unavailable; syntax keywords (`procedure`, `let`, `when`, `@optional`) are
-   checked in the SKILL Language reference/live compile, not the function
-   index. Note what was actually verified; absence from examples is not
-   evidence that an API does not exist. Automation can use `skill-find` /
-   `skill-info` / `doc-search` when the installed docs resolve. The detailed
-   workflow and a name audit of the bundled examples are in
+3. **Verify APIs from the local API Finder snapshot first.** Use
+   `scripts/api_lookup.py` against `api-finder/` when the target release
+   matches; otherwise use the target CIW's SKILL API Finder. Copy the exact
+   name, argument order and returns. Use installed documentation or a minimal
+   live probe when the Finder is unavailable; syntax keywords (`procedure`,
+   `let`, `when`, `@optional`) are checked in the SKILL Language
+   reference/live compile, not only the function index. Note what was actually
+   verified; absence from examples is not evidence that an API does not exist.
+   Automation can use `skill-find` / `skill-info` / `doc-search` when the
+   installed docs resolve. The detailed workflow and a name audit of the
+   bundled examples are in
    [api-finder-first.md](references/api-finder-first.md).
 4. **Design the API before the implementation.** Pick public entrypoints,
    required formals, defaults, validation, report fields, save/close behavior,
@@ -188,6 +193,7 @@ constraints remain in force in every domain.
 | --- | --- |
 | [`SKILL.md`](SKILL.md) | Agent entrypoint: workflow, safety rules, when to read each reference. |
 | [`scripts/skilldev.py`](scripts/skilldev.py) | Offline checker and live test runner (CLI). |
+| [`scripts/api_lookup.py`](scripts/api_lookup.py) | Search the local SKILL API Finder snapshot (`api-finder/`) or any `--finder-dir` `.fnd` tree. |
 | [`scripts/skilldev_runtime.il`](scripts/skilldev_runtime.il) | Tiny classic-SKILL harness loaded inside Virtuoso. |
 | [`references/`](references/) | Language notes, test patterns, runner protocol, live evidence. |
 | [`examples/clamp`](examples/clamp) | Pure-SKILL example with six passing live tests. |

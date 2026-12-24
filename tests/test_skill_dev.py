@@ -29,6 +29,8 @@ def _load_module(name: str, path: Path):
 
 
 skilldev = _load_module("vb_test_skill_dev", SCRIPT)
+api_lookup = _load_module("vb_test_api_lookup", SKILL_DIR / "scripts" / "api_lookup.py")
+API_LOOKUP = SKILL_DIR / "scripts" / "api_lookup.py"
 
 
 def test_scan_accepts_balanced_forms_with_comments_and_strings():
@@ -198,3 +200,56 @@ def test_check_cli_blocks_on_static_error(tmp_path):
     )
     assert result.returncode == 1
     assert "unclosed '('" in result.stdout
+
+
+def test_api_lookup_parses_entries_aliases_and_quoting(tmp_path):
+    folder = tmp_path / "Demo"
+    folder.mkdir()
+    (folder / "demo.fnd").write_text(
+        ';SKILL Language Functions\n'
+        '("foo, bar"\n'
+        '"foo( x_arg )\n'
+        '=> t"\n'
+        '"Does a thing with \\"quotes\\" and (parens).")\n',
+        encoding="utf-8",
+    )
+    entries = api_lookup.load_entries(tmp_path)
+    assert len(entries) == 1
+    entry = entries[0]
+    assert entry["names"] == ["foo", "bar"]
+    assert "foo(" in entry["syntax"]
+    assert "quotes" in entry["description"]
+    assert entry["file"] == "Demo/demo.fnd"
+
+    matches, was_exact = api_lookup.search_entries(entries, "BAR")
+    assert was_exact is True
+    assert matches == [entries[0]]
+    prefix_matches, _ = api_lookup.search_entries(entries, "fo", prefix=True)
+    assert prefix_matches == [entries[0]]
+
+
+def test_api_lookup_cli_uses_finder_dir_and_json(tmp_path):
+    folder = tmp_path / "Demo"
+    folder.mkdir()
+    (folder / "demo.fnd").write_text(
+        '("myApi"\n"myApi( x ) => t"\n"Returns t.")\n', encoding="utf-8"
+    )
+    result = subprocess.run(
+        [sys.executable, str(API_LOOKUP), "myApi", "--finder-dir", str(tmp_path), "--json"],
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert result.returncode == 0, result.stderr
+    payload = json.loads(result.stdout)
+    assert payload["count"] == 1
+    assert payload["matches"][0]["names"] == ["myApi"]
+
+    missing = subprocess.run(
+        [sys.executable, str(API_LOOKUP), "noSuchApi", "--finder-dir", str(tmp_path)],
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert missing.returncode == 1
+    assert "No match" in missing.stderr

@@ -1,10 +1,42 @@
-# API Finder first: source of SKILL function and keyword names
+# API Finder data first: use the bundled SKILL API snapshot
 
-When writing SKILL for an installed Virtuoso, **look the function or keyword up
-in the CIW's SKILL API Finder first**. Use the exact spelling, case, argument
-order, optional/keyword arguments and return shape shown by the Finder for the
-target release. Do not write public API calls from memory, from a blog, or
+When writing SKILL for an installed Virtuoso, **look up the function or
+keyword in the target release's SKILL API Finder data first**. For the tested
+IC 6.1.7 environment, a local copy can hold a snapshot in `api-finder/`
+(the workspace copy does) and there is a lookup helper,
+[`scripts/api_lookup.py`](../scripts/api_lookup.py); use the local snapshot
+first instead of reopening the CIW Finder for every call. Use the exact
+spelling, case, argument order, optional/keyword arguments and return shape in
+the Finder data. Do not write public API calls from memory, from a blog, or
 from another Cadence release.
+
+The local snapshot is intentionally **local-only** (gitignored / excluded from
+the public repository) because it is Cadence product documentation. The
+generic lookup helper, this reference, and `api-finder/README.md` describe how
+to source it locally. If the target is not IC 6.1.7, the snapshot is missing,
+or a name is not found, fall back to that installation's live Finder or
+installed docs. The snapshot does not override a different target release.
+
+## Preferred source: the local snapshot
+
+```sh
+# default: <skill>/api-finder (a copy of <install>/doc/finder/SKILL/...)
+python scripts/api_lookup.py schCheck
+python scripts/api_lookup.py dbOpen --prefix --limit 20
+python scripts/api_lookup.py '^sch.*Label$' --regex
+python scripts/api_lookup.py 'phase margin' --description
+python scripts/api_lookup.py schCheck --json
+
+# another copied or installed Finder tree
+python scripts/api_lookup.py schCheck --finder-dir /path/to/doc/finder/SKILL
+```
+
+The snapshot was copied from `virtuoso_ai:/opt/cadence/IC617/doc/finder/SKILL`:
+34 `.fnd` files, 8,169 entries, 8,019 distinct names after splitting
+comma-separated aliases. `api-finder/manifest.json` records the source and
+counts. Refresh it only from a trusted local installation (or rerun the copy
+when the target release changes); lookups for an API not present there fall
+back to the CIW Finder below.
 
 ## Where the Finder is
 
@@ -69,19 +101,20 @@ invalid, and do not present a syntax keyword as a Finder function.
 
 ## Audit of the bundled examples in this workspace
 
-On the IC 6.1.7 installation used for verification, the installed
-`doc/finder/SKILL/**/*.fnd` data has 7,997 function entries. A static
+On the IC 6.1.7 snapshot (34 `.fnd` files), there are 8,169 Finder entries and
+8,019 distinct names after splitting comma-separated aliases. A static
 name-usage scan of `skilldev_netlabel/src/vsnl_netlabel.il` found 56 called
-names: 52 are Finder entries; the remaining four are the standard language
-constructs `assoc`, `cadr`, `member`, and the `@optional` syntax keyword,
-which were verified in the SKILL language/live probe rather than the Finder
-function index. `skilldev_runtime.il` had 24/25 names in the Finder; the one
-exception is the standard `cadr` primitive. This audit is about name presence
-only; every live-tested behavior still comes from the tests and evidence.
+names: 55 have Finder entries; the sole remaining token is the `@optional`
+syntax keyword, which is verified in the SKILL language/live probe rather than
+the function index. `skilldev_runtime.il` has 25/25 names in the Finder. This
+audit is about name presence only; every live-tested behavior still comes from
+the tests and evidence.
 
 ## Rule of thumb
 
-**Published API name from Finder first → signature/return from Finder → syntax
-keywords from the installed Language reference or live compile → live test to
-prove the behavior in this release.** If any of these is unavailable, state
-the gap and keep the change read-only/minimal instead of inventing an API.
+**Bundled local Finder snapshot first (same target release) → exact name,
+syntax and return from that data → syntax keywords from the installed
+Language reference or live compile → live test to prove the behavior.**
+Refresh or fall back to the live CIW Finder when the release differs or the
+entry is missing. If any of these is unavailable, state the gap and keep the
+change read-only/minimal instead of inventing an API.

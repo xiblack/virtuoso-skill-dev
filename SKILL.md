@@ -84,14 +84,16 @@ the `virtuoso` skill's connection reference; do not reconfigure a shared host
 just for this test. Record which Virtuoso release/product is loaded before
 making claims about version-specific behavior.
 
-If API details matter, look the function up in the target CIW's **SKILL API
-Finder first** (on IC 6.1.7: CIW `Tools → Finder`; command-line `cdsFinder`);
-copy its exact syntax and argument/return rules. For automation, use the
-installed-doc route (`virtuoso-bridge doc-info`, `skill-find`, `skill-info`,
-`doc-search`) described in the `virtuoso` skill's local-docs reference, or the
+If API details matter, **prefer the local SKILL API Finder snapshot** in
+`api-finder/` via `scripts/api_lookup.py` when it matches the target release
+(the workspace IC 6.1.7 snapshot is local-only). If it is missing, the release
+differs, or the name is absent, use the target CIW's **SKILL API Finder**
+(IC 6.1.7: CIW `Tools → Finder`; command-line `cdsFinder`) and copy its exact
+syntax and argument/return rules. For automation, use the installed-doc route
+(`virtuoso-bridge doc-info`, `skill-find`, `skill-info`, `doc-search`) or the
 installed `doc/finder/SKILL/**/*.fnd` data. Syntax keywords such as `procedure`,
 `let`, `when`, `@optional` may be in the installed SKILL Language reference
-rather than the function Finder; verify them separately. If neither source is
+rather than the function Finder; verify them separately. If no source is
 discoverable, say so and limit claims to what the live test demonstrated. See
 [api-finder-first.md](references/api-finder-first.md).
 
